@@ -40,7 +40,8 @@ body.layer-grid-off .gridlayer{background-image:none}
 .fog{position:absolute;top:0;left:0;width:0;height:0}
 body.layer-fog-off .fog{display:none}
 .fogcell{position:absolute;width:var(--cell);height:var(--cell);background:var(--fog);transition:opacity .15s}
-.fogcell.revealed{opacity:0;pointer-events:none}
+.fogcell.revealed{opacity:0}
+body:not(.fogpaint) .fogcell.revealed{pointer-events:none}
 body.role-gm .fogcell:not(.revealed){opacity:.45}
 body.fogpaint .map{cursor:crosshair}
 body.panning .map{cursor:grabbing}
