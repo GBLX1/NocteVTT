@@ -51,6 +51,8 @@ body.panning .map{cursor:grabbing}
 .token:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .token.gm-hidden{border-style:dashed}
 body.role-gm .token.gm-hidden{opacity:.55}
+body.role-player .token.under-fog{display:none}
+body.role-gm .token.under-fog{opacity:.6;outline:2px dashed var(--muted);outline-offset:2px}
 body.role-player .token.gm-hidden{display:none}
 body.layer-tokens-off .token{display:none}
 .t1{background:#e8b04a}.t2{background:#b79cf2}.t3{background:#6fd0c3}.t4{background:#e38b8b}
@@ -186,7 +188,9 @@ function applyRole(role){
   document.body.classList.toggle('role-gm',role==='gm');
   document.body.classList.toggle('role-player',role==='player');
   $('tab-gm').classList.toggle('hidden',role!=='gm');
-  if(role!=='gm'&&$('tab-gm').getAttribute('aria-selected')==='true')showTab('chat');
+  $('tab-layers').classList.toggle('hidden',role!=='gm');
+  const current=document.querySelector('.tabs button[aria-selected="true"]').id;
+  if(role!=='gm'&&(current==='tab-gm'||current==='tab-layers'))showTab('chat');
 }
 $('roleSwitch').onchange=e=>applyRole(e.target.value);
 applyRole('gm');
@@ -200,8 +204,14 @@ function sizeCanvas(){
 }
 
 /* Tokens: drag or arrow-key, snapping to the grid */
+function refreshTokenFog(){
+  tokens.forEach(t=>{
+    const revealed=revealedSet.has(t.dataset.col+','+t.dataset.row);
+    t.classList.toggle('under-fog',!revealed);
+  });
+}
 function put(t,col,row){const c=cell();col=Math.max(0,col);row=Math.max(0,row);
-  t.dataset.col=col;t.dataset.row=row;t.style.left=col*c+'px';t.style.top=row*c+'px'}
+  t.dataset.col=col;t.dataset.row=row;t.style.left=col*c+'px';t.style.top=row*c+'px';refreshTokenFog()}
 tokens.forEach(t=>{
   put(t,+t.dataset.c,+t.dataset.r);
   t.addEventListener('pointerdown',e=>{
@@ -307,6 +317,7 @@ function toggleCell(el,force){
   const reveal=force!==undefined?force:!el.classList.contains('revealed');
   el.classList.toggle('revealed',reveal);
   if(reveal)revealedSet.add(key);else revealedSet.delete(key);
+  refreshTokenFog();
 }
 fog.addEventListener('pointerdown',e=>{
   if(!painting||!e.target.classList.contains('fogcell'))return;
