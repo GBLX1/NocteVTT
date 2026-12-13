@@ -32,6 +32,7 @@ header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-be
 
 .map{position:relative;overflow:auto;touch-action:none}
 .canvas{position:relative}
+.playarea{position:absolute}
 .gridlayer{position:absolute;top:0;left:0;right:0;bottom:0;
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
   background-size:var(--cell) var(--cell)}
@@ -114,12 +115,14 @@ body.layer-tokens-off .token{display:none}
 
   <section class="map" id="map" aria-label="Battle map">
     <div class="canvas" id="canvas">
-      <div class="gridlayer" id="gridlayer"></div>
-      <div class="fog" id="fog"></div>
-      <div class="token t1" data-c="3" data-r="3" tabindex="0" role="button" data-name="Knight" aria-label="Knight token. Drag or use arrow keys to move.">K</div>
-      <div class="token t2" data-c="6" data-r="2" tabindex="0" role="button" data-name="Mage" aria-label="Mage token. Drag or use arrow keys to move.">M</div>
-      <div class="token t3" data-c="5" data-r="5" tabindex="0" role="button" data-name="Rogue" aria-label="Rogue token. Drag or use arrow keys to move.">R</div>
-      <div class="token t4 gm-hidden" data-c="8" data-r="4" tabindex="0" role="button" data-name="Goblin" aria-label="Goblin token, hidden from players. Drag or use arrow keys to move.">G</div>
+      <div class="playarea" id="playarea">
+        <div class="gridlayer" id="gridlayer"></div>
+        <div class="fog" id="fog"></div>
+        <div class="token t1" data-c="3" data-r="3" tabindex="0" role="button" data-name="Knight" aria-label="Knight token. Drag or use arrow keys to move.">K</div>
+        <div class="token t2" data-c="6" data-r="2" tabindex="0" role="button" data-name="Mage" aria-label="Mage token. Drag or use arrow keys to move.">M</div>
+        <div class="token t3" data-c="5" data-r="5" tabindex="0" role="button" data-name="Rogue" aria-label="Rogue token. Drag or use arrow keys to move.">R</div>
+        <div class="token t4 gm-hidden" data-c="8" data-r="4" tabindex="0" role="button" data-name="Goblin" aria-label="Goblin token, hidden from players. Drag or use arrow keys to move.">G</div>
+      </div>
     </div>
     <div class="zoom">
       <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
@@ -172,10 +175,10 @@ body.layer-tokens-off .token{display:none}
 
 <script>
 const $=id=>document.getElementById(id);
-const map=$('map'),canvas=$('canvas'),fog=$('fog'),tokens=[...document.querySelectorAll('.token')];
+const map=$('map'),canvas=$('canvas'),playarea=$('playarea'),fog=$('fog'),tokens=[...document.querySelectorAll('.token')];
 const cell=()=>parseFloat(getComputedStyle(map).getPropertyValue('--cell'));
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-const FOG_COLS=24,FOG_ROWS=16;
+const FOG_COLS=24,FOG_ROWS=16,VOID_COLS=8,VOID_ROWS=6;
 let revealedSet=new Set();
 
 /* Role */
@@ -189,7 +192,12 @@ $('roleSwitch').onchange=e=>applyRole(e.target.value);
 applyRole('gm');
 
 /* Canvas sizing: generous fixed size so there's room to pan */
-function sizeCanvas(){const c=cell();canvas.style.width=FOG_COLS*c+'px';canvas.style.height=FOG_ROWS*c+'px'}
+function sizeCanvas(){
+  const c=cell();
+  canvas.style.width=(FOG_COLS+VOID_COLS)*c+'px';canvas.style.height=(FOG_ROWS+VOID_ROWS)*c+'px';
+  playarea.style.left=VOID_COLS*c+'px';playarea.style.top=VOID_ROWS*c+'px';
+  playarea.style.width=FOG_COLS*c+'px';playarea.style.height=FOG_ROWS*c+'px';
+}
 
 /* Tokens: drag or arrow-key, snapping to the grid */
 function put(t,col,row){const c=cell();col=Math.max(0,col);row=Math.max(0,row);
@@ -286,7 +294,8 @@ function buildFog(){
   }
   fog.innerHTML=html;
 }
-buildFog();sizeCanvas();
+sizeCanvas();buildFog();
+map.scrollLeft=VOID_COLS*cell();map.scrollTop=VOID_ROWS*cell();
 let painting=false,paintMode=true;
 $('paintFog').onclick=()=>{
   painting=!painting;
