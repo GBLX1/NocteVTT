@@ -184,6 +184,14 @@ body.layer-tokens-off .token{display:none}
     </div>
 
     <div class="panel hidden" id="panel-gm">
+      <h3>Map size</h3>
+      <p class="gm-note">Size of the play area, in grid cells.</p>
+      <div class="addtoken">
+        <input id="mapCols" type="number" min="4" max="80" value="24" aria-label="Width in cells">
+        <span>×</span>
+        <input id="mapRows" type="number" min="4" max="80" value="16" aria-label="Height in cells">
+        <button id="resizeMap" type="button">Resize</button>
+      </div>
       <h3>Add token</h3>
       <div class="addtoken">
         <input id="newTokenName" placeholder="Name" autocomplete="off">
@@ -215,7 +223,8 @@ const $=id=>document.getElementById(id);
 const map=$('map'),canvas=$('canvas'),playarea=$('playarea'),fog=$('fog');
 const cell=()=>parseFloat(getComputedStyle(map).getPropertyValue('--cell'));
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-const FOG_COLS=24,FOG_ROWS=16,VOID_COLS=8,VOID_ROWS=6;
+let FOG_COLS=24,FOG_ROWS=16;
+const VOID_COLS=8,VOID_ROWS=6;
 let revealedSet=new Set();
 let tokens=[];
 let nextId=1;
@@ -353,6 +362,11 @@ function makeToken(d){
   {name:'Goblin',color:'#e38b8b',col:8,row:4,hidden:true,bars:[{label:'HP',value:7,max:7}]},
 ].forEach(d=>makeToken({...d,id:nextId++}));
 
+$('resizeMap').onclick=()=>{
+  FOG_COLS=clamp(parseInt($('mapCols').value,10)||24,4,80);
+  FOG_ROWS=clamp(parseInt($('mapRows').value,10)||16,4,80);
+  sizeCanvas();buildFog();refreshTokenFog();
+};
 $('addToken').onclick=()=>{
   let name=$('newTokenName').value.trim()||'New token';
   if(tokens.some(t=>t.el.dataset.name===name))name+=' '+nextId;
