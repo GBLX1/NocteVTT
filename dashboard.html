@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your games · NocteVTT</title>
+<meta name="claude:search" content="Game selection dashboard for NocteVTT, a virtual tabletop app. Lists the player's existing campaigns as cards with system and last-played date, a Join button on each, and a New campaign button that opens an inline form to create a game with a name and system. Dark indigo and teal look, matches the NocteVTT login page.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f8;--panel:#ffffff;--line:#c4cce4;--text:#141a2e;--muted:#566083;
+  --accent:#0d7f74;--accent-ink:#ffffff;--err:#b3261e;
+  --serif:'Fraunces',Georgia,serif;--sans:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#12172a;--panel:#1b2340;--line:#34406b;--text:#e9ecf7;--muted:#9aa4c7;--accent:#5ad1c4;--accent-ink:#0b1a18;--err:#ff8f8f}
+}
+:root[data-theme="dark"]{--bg:#12172a;--panel:#1b2340;--line:#34406b;--text:#e9ecf7;--muted:#9aa4c7;--accent:#5ad1c4;--accent-ink:#0b1a18;--err:#ff8f8f}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:16px/1.5 var(--sans)}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
+  padding:calc(16px + env(safe-area-inset-top,0px)) 28px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.brand{font:600 1.15rem var(--sans);letter-spacing:-.01em}
+.new{font:600 .95rem var(--sans);padding:10px 18px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+main{max-width:920px;margin:0 auto;padding:36px 28px 60px}
+h1{font:600 clamp(1.6rem,3vw,2.1rem)/1.15 var(--serif);margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:10px;padding:18px;background:var(--panel);display:flex;flex-direction:column}
+.card h3{font:600 1.15rem var(--serif);margin:0 0 4px}
+.meta{color:var(--muted);font-size:.88rem;margin:0 0 16px}
+.join{margin-top:auto;font:600 .9rem var(--sans);padding:9px;border:1px solid var(--accent);border-radius:7px;
+  background:transparent;color:var(--accent);cursor:pointer}
+.join:hover{background:var(--accent);color:var(--accent-ink)}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:40px 20px;text-align:center;color:var(--muted)}
+.empty button{margin-top:14px}
+
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(10,14,28,.5);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+.overlay.open{display:flex}
+.modal{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px}
+.modal h2{font:600 1.4rem var(--serif);margin:0 0 18px}
+.field{margin-bottom:16px}
+label{display:block;font-weight:600;font-size:.9rem;margin-bottom:6px}
+input,select{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 11px}
+.modal-actions{display:flex;gap:10px;margin-top:6px}
+.cancel{flex:1;font:500 .95rem var(--sans);padding:11px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
+.create{flex:1;font:600 .95rem var(--sans);padding:11px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+:is(button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:520px){header{padding-left:18px;padding-right:18px}main{padding-left:18px;padding-right:18px}}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">NocteVTT</span>
+  <button class="new" id="openNew" type="button">New campaign</button>
+</header>
+
+<main>
+  <h1>Your games</h1>
+  <p class="lede">Rejoin a table, or start a new one.</p>
+  <div class="grid" id="grid"></div>
+  <div class="empty hidden" id="empty">
+    <p>No campaigns yet.</p>
+    <button class="new" id="openNewEmpty" type="button">Create your first campaign</button>
+  </div>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <h2 id="mtitle">New campaign</h2>
+    <div class="field">
+      <label for="gname">Campaign name</label>
+      <input id="gname" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="gsystem">System</label>
+      <select id="gsystem">
+        <option>D&D 5e</option>
+        <option>Pathfinder 2e</option>
+        <option>Call of Cthulhu</option>
+        <option>Homebrew / other</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="cancel" id="cancel" type="button">Cancel</button>
+      <button class="create" id="create" type="button">Create</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let games=[];
+function render(){
+  const grid=$('grid');
+  grid.innerHTML=games.map(g=>`
+    <div class="card">
+      <h3>${g.name}</h3>
+      <p class="meta">${g.system} · last played ${g.played}</p>
+      <button class="join" type="button">Join game</button>
+    </div>`).join('');
+  $('empty').classList.toggle('hidden',games.length>0);
+  grid.classList.toggle('hidden',games.length===0);
+}
+function openModal(){$('overlay').classList.add('open');$('gname').focus()}
+function closeModal(){$('overlay').classList.remove('open');$('gname').value=''}
+$('openNew').onclick=openModal;
+$('openNewEmpty').onclick=openModal;
+$('cancel').onclick=closeModal;
+$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});
+$('create').onclick=()=>{
+  const name=$('gname').value.trim();
+  if(!name){$('gname').focus();return}
+  games.unshift({name,system:$('gsystem').value,played:"just now"});
+  render();closeModal();
+};
+render();
+</script>
+</body>
+</html>

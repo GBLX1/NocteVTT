@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in to NocteVTT</title>
+<meta name="claude:search" content="Login and sign-up page for NocteVTT, an online tabletop RPG web app similar to Roll20. A grid battle map with draggable tokens sits beside a log in / create account form. Dark indigo and teal look; also called a virtual tabletop (VTT) sign-in screen.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f8;--panel:#ffffff;--line:#c4cce4;--text:#141a2e;--muted:#566083;
+  --accent:#0d7f74;--accent-ink:#ffffff;--err:#b3261e;--grid:#d3d9ee;
+  --serif:'Fraunces',Georgia,serif;--sans:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --cell:44px;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#12172a;--panel:#1b2340;--line:#34406b;--text:#e9ecf7;--muted:#9aa4c7;--accent:#5ad1c4;--accent-ink:#0b1a18;--err:#ff8f8f;--grid:#222b4c}
+}
+:root[data-theme="dark"]{--bg:#12172a;--panel:#1b2340;--line:#34406b;--text:#e9ecf7;--muted:#9aa4c7;--accent:#5ad1c4;--accent-ink:#0b1a18;--err:#ff8f8f;--grid:#222b4c}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:16px/1.5 var(--sans)}
+.shell{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh}
+.map{position:relative;overflow:hidden;touch-action:none;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:var(--cell) var(--cell);border-right:1px solid var(--line)}
+.intro{position:absolute;top:40px;left:40px;right:40px;max-width:30rem;pointer-events:none}
+.brand{font:600 1rem var(--sans);color:var(--muted);margin:0 0 20px}
+.intro h1{font:600 clamp(2.2rem,4.6vw,3.6rem)/1.05 var(--serif);margin:0 0 14px;letter-spacing:-.01em}
+.intro p{margin:0;color:var(--muted);max-width:26rem}
+.token{position:absolute;width:var(--cell);height:var(--cell);border-radius:50%;display:grid;place-items:center;
+  font:600 1.2rem var(--serif);color:#141a2e;cursor:grab;user-select:none;border:3px solid var(--panel);
+  box-shadow:0 0 0 1px var(--line);transition:left .12s,top .12s}
+.token.drag{cursor:grabbing;transition:none;z-index:2;box-shadow:0 0 0 2px var(--accent)}
+.token:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.t1{background:#e8b04a}.t2{background:#b79cf2}.t3{background:#6fd0c3}
+.side{display:grid;place-items:center;padding:40px 24px}
+.form-wrap{width:100%;max-width:380px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;padding:3px;margin-bottom:28px;background:var(--panel)}
+.tabs button{font:500 .95rem var(--sans);padding:9px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+h2{font:600 1.7rem/1.2 var(--serif);margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 24px}
+.field{margin-bottom:18px}
+label{display:block;font-weight:600;font-size:.92rem;margin-bottom:6px}
+.inp{display:flex;gap:6px}
+input{width:100%;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
+input[aria-invalid="true"]{border-color:var(--err)}
+.show{font:500 .85rem var(--sans);color:var(--accent);background:none;border:1px solid var(--line);border-radius:8px;padding:0 12px;cursor:pointer}
+.err{color:var(--err);font-size:.85rem;min-height:1.2em;margin:5px 0 0}
+.go{width:100%;font:600 1rem var(--sans);padding:13px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);cursor:pointer;margin-top:4px}
+:is(input,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden{display:none}
+.done{text-align:left}
+.link{background:none;border:0;color:var(--accent);font:inherit;padding:0;cursor:pointer;text-decoration:underline}
+@media (max-width:820px){
+  .shell{grid-template-columns:1fr}
+  .map{height:300px;border-right:0;border-bottom:1px solid var(--line)}
+  .intro{top:22px;left:22px;right:22px}
+  .intro p{display:none}
+}
+@media (prefers-reduced-motion:reduce){.token{transition:none}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <section class="map" id="map" aria-label="Decorative map with movable tokens">
+    <div class="intro">
+      <p class="brand">NocteVTT</p>
+    </div>
+    <div class="token t1" data-c="2" data-r="3" tabindex="0" role="button" aria-label="Knight token. Use arrow keys to move.">K</div>
+    <div class="token t2" data-c="4" data-r="2" tabindex="0" role="button" aria-label="Mage token. Use arrow keys to move.">M</div>
+    <div class="token t3" data-c="3" data-r="4" tabindex="0" role="button" aria-label="Rogue token. Use arrow keys to move.">R</div>
+  </section>
+
+  <section class="side">
+    <div class="form-wrap">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-login" aria-selected="true" type="button">Log in</button>
+        <button role="tab" id="tab-signup" aria-selected="false" type="button">Create account</button>
+      </div>
+
+      <div id="formview">
+        <h2 id="title">Welcome back</h2>
+        <p class="sub" id="sub">Log in to rejoin your campaigns.</p>
+        <div id="fields" novalidate>
+          <div class="field hidden" id="namefield">
+            <label for="name">Display name</label>
+            <input id="name" autocomplete="nickname" aria-describedby="name-err">
+            <p class="err" id="name-err" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" autocomplete="email" aria-describedby="email-err">
+            <p class="err" id="email-err" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="inp">
+              <input id="password" type="password" autocomplete="current-password" aria-describedby="password-err">
+              <button class="show" id="toggle" type="button" aria-controls="password">Show</button>
+            </div>
+            <p class="err" id="password-err" aria-live="polite"></p>
+          </div>
+          <button class="go" id="submit" type="button">Log in</button>
+        </div>
+      </div>
+
+      <div class="done hidden" id="doneview">
+        <h2 id="done-title"></h2>
+        <p class="sub">This is a front-end preview, so nothing was saved or sent. Connect an auth service to make it real.</p>
+        <button class="link" id="back" type="button">Use a different account</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let mode='login';
+
+/* Tokens: drag or arrow-key, snapping to the grid */
+const map=$('map'),tokens=[...document.querySelectorAll('.token')];
+const cell=()=>parseFloat(getComputedStyle(map).getPropertyValue('--cell'));
+const dims=()=>{const c=cell();return{c,cols:Math.floor(map.clientWidth/c),rows:Math.floor(map.clientHeight/c)}};
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function put(t,col,row){const{c,cols,rows}=dims();col=clamp(col,0,cols-1);row=clamp(row,0,rows-1);
+  t.dataset.col=col;t.dataset.row=row;t.style.left=col*c+'px';t.style.top=row*c+'px'}
+tokens.forEach(t=>{
+  const{rows}=dims();put(t,+t.dataset.c,rows-1-(+t.dataset.r-1));
+  t.addEventListener('pointerdown',e=>{
+    t.setPointerCapture(e.pointerId);t.classList.add('drag');
+    const r=t.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+    const move=ev=>{const m=map.getBoundingClientRect(),c=cell();
+      t.style.left=clamp(ev.clientX-m.left-dx,0,m.width-c)+'px';t.style.top=clamp(ev.clientY-m.top-dy,0,m.height-c)+'px'};
+    const up=()=>{t.classList.remove('drag');
+      const c=cell();put(t,Math.round(parseFloat(t.style.left)/c),Math.round(parseFloat(t.style.top)/c));
+      t.removeEventListener('pointermove',move);t.removeEventListener('pointerup',up)};
+    t.addEventListener('pointermove',move);t.addEventListener('pointerup',up);
+  });
+  t.addEventListener('keydown',e=>{
+    const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(d){e.preventDefault();put(t,+t.dataset.col+d[0],+t.dataset.row+d[1])}
+  });
+});
+addEventListener('resize',()=>tokens.forEach(t=>put(t,+t.dataset.col,+t.dataset.row)));
+
+/* Form */
+function setMode(m){
+  mode=m;const s=m==='signup';
+  $('tab-login').setAttribute('aria-selected',!s);$('tab-signup').setAttribute('aria-selected',s);
+  $('namefield').classList.toggle('hidden',!s);
+  $('title').textContent=s?'Start your adventure':'Welcome back';
+  $('sub').textContent=s?'Create an account to run or join a table.':'Log in to rejoin your campaigns.';
+  $('submit').textContent=s?'Create account':'Log in';
+  $('password').autocomplete=s?'new-password':'current-password';
+  ['name','email','password'].forEach(id=>err(id,''));
+}
+function err(id,msg){$(id).setAttribute('aria-invalid',!!msg);$(id+'-err').textContent=msg}
+function submit(){
+  const name=$('name').value.trim(),email=$('email').value.trim(),pw=$('password').value;
+  let first=null;const bad=(id,m)=>{err(id,m);first=first||$(id)};
+  err('name','');err('email','');err('password','');
+  if(mode==='signup'&&!name)bad('name','Enter a name other players will see.');
+  if(!email)bad('email',mode==='signup'?'Enter your email address.':'Enter the email you signed up with.');
+  else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))bad('email','Enter a valid email, like name@example.com.');
+  if(!pw)bad('password','Enter your password.');
+  else if(mode==='signup'&&pw.length<8)bad('password','Use at least 8 characters.');
+  if(first){first.focus();return}
+  $('done-title').textContent=mode==='signup'?'Account created, '+name+'.':'You’re logged in.';
+  $('formview').classList.add('hidden');$('doneview').classList.remove('hidden');
+}
+$('tab-login').onclick=()=>setMode('login');
+$('tab-signup').onclick=()=>setMode('signup');
+$('submit').onclick=submit;
+$('fields').addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+$('toggle').onclick=()=>{const p=$('password'),show=p.type==='password';p.type=show?'text':'password';$('toggle').textContent=show?'Hide':'Show'};
+$('back').onclick=()=>{$('doneview').classList.add('hidden');$('formview').classList.remove('hidden');$('password').value=''};
+</script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game room · NocteVTT</title>
+<meta name="claude:search" content="Game room screen for NocteVTT, a virtual tabletop app. A gridded battle map fills most of the screen with draggable circular tokens, and a sidebar on the right holds a dice roller with chat log and a list of tokens on the map. Dark indigo and teal look, matches the NocteVTT login and dashboard pages.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f8;--panel:#ffffff;--line:#c4cce4;--text:#141a2e;--muted:#566083;
+  --accent:#0d7f74;--accent-ink:#ffffff;--grid:#d3d9ee;
+  --serif:'Fraunces',Georgia,serif;--sans:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --cell:48px;--sidebar:300px;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#12172a;--panel:#1b2340;--line:#34406b;--text:#e9ecf7;--muted:#9aa4c7;--accent:#5ad1c4;--accent-ink:#0b1a18;--grid:#222b4c}
+}
+:root[data-theme="dark"]{--bg:#12172a;--panel:#1b2340;--line:#34406b;--text:#e9ecf7;--muted:#9aa4c7;--accent:#5ad1c4;--accent-ink:#0b1a18;--grid:#222b4c}
+html,body{height:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);overflow:hidden}
+.room{height:100%;display:grid;grid-template-columns:1fr var(--sidebar);grid-template-rows:auto 1fr}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+  padding:calc(12px + env(safe-area-inset-top,0px)) 20px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.title{font:600 1.05rem var(--serif)}
+.back{font:500 .85rem var(--sans);color:var(--muted);background:none;border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+
+.map{position:relative;overflow:auto;touch-action:none;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:var(--cell) var(--cell)}
+.token{position:absolute;width:var(--cell);height:var(--cell);border-radius:50%;display:grid;place-items:center;
+  font:600 1.1rem var(--serif);color:#141a2e;cursor:grab;user-select:none;border:3px solid var(--panel);
+  box-shadow:0 0 0 1px var(--line);transition:left .12s,top .12s}
+.token.drag{cursor:grabbing;transition:none;z-index:2;box-shadow:0 0 0 2px var(--accent)}
+.token:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.t1{background:#e8b04a}.t2{background:#b79cf2}.t3{background:#6fd0c3}.t4{background:#e38b8b}
+
+.sidebar{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;font:500 .88rem var(--sans);padding:12px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+.tabs button[aria-selected="true"]{color:var(--text);border-color:var(--accent)}
+.panel{flex:1;min-height:0;display:flex;flex-direction:column}
+.hidden{display:none}
+
+#log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.entry{font-size:.88rem}
+.entry .who{font-weight:600}
+.entry .roll{color:var(--accent);font-weight:600}
+.composer{display:flex;gap:8px;border-top:1px solid var(--line);padding:12px}
+.composer input{flex:1;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px 10px}
+.composer button{font:600 .85rem var(--sans);padding:0 14px;border:0;border-radius:7px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+
+.tokenlist{list-style:none;margin:0;padding:10px;display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+.tokenlist li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.dot{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+
+:is(button,input):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:720px){
+  .room{grid-template-columns:1fr}
+  .sidebar{position:fixed;right:0;top:0;bottom:0;width:min(85vw,320px);transform:translateX(100%);transition:transform .2s;z-index:6}
+  .sidebar.open{transform:translateX(0)}
+  .map{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<div class="room">
+  <header>
+    <span class="title">The Sunken Spire</span>
+    <button class="back" id="toggleSidebar" type="button">Tools</button>
+  </header>
+
+  <section class="map" id="map" aria-label="Battle map">
+    <div class="token t1" data-c="3" data-r="3" tabindex="0" role="button" aria-label="Knight token. Drag or use arrow keys to move.">K</div>
+    <div class="token t2" data-c="6" data-r="2" tabindex="0" role="button" aria-label="Mage token. Drag or use arrow keys to move.">M</div>
+    <div class="token t3" data-c="5" data-r="5" tabindex="0" role="button" aria-label="Rogue token. Drag or use arrow keys to move.">R</div>
+    <div class="token t4" data-c="8" data-r="4" tabindex="0" role="button" aria-label="Goblin token. Drag or use arrow keys to move.">G</div>
+  </section>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-chat" aria-selected="true" type="button">Chat & dice</button>
+      <button role="tab" id="tab-tokens" aria-selected="false" type="button">Tokens</button>
+    </div>
+
+    <div class="panel" id="panel-chat">
+      <div id="log"></div>
+      <div class="composer">
+        <input id="input" placeholder="Say something, or type 2d6+3" autocomplete="off">
+        <button id="send" type="button">Send</button>
+      </div>
+    </div>
+
+    <div class="panel hidden" id="panel-tokens">
+      <ul class="tokenlist">
+        <li><span class="dot" style="background:#e8b04a"></span>Knight</li>
+        <li><span class="dot" style="background:#b79cf2"></span>Mage</li>
+        <li><span class="dot" style="background:#6fd0c3"></span>Rogue</li>
+        <li><span class="dot" style="background:#e38b8b"></span>Goblin</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+/* Tokens: drag or arrow-key, snapping to the grid */
+const map=$('map'),tokens=[...document.querySelectorAll('.token')];
+const cell=()=>parseFloat(getComputedStyle(map).getPropertyValue('--cell'));
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function put(t,col,row){const c=cell();col=Math.max(0,col);row=Math.max(0,row);
+  t.dataset.col=col;t.dataset.row=row;t.style.left=col*c+'px';t.style.top=row*c+'px'}
+tokens.forEach(t=>{
+  put(t,+t.dataset.c,+t.dataset.r);
+  t.addEventListener('pointerdown',e=>{
+    t.setPointerCapture(e.pointerId);t.classList.add('drag');
+    const r=t.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+    const move=ev=>{const m=map.getBoundingClientRect(),c=cell();
+      t.style.left=clamp(ev.clientX-m.left-dx+map.scrollLeft,0,9999)+'px';
+      t.style.top=clamp(ev.clientY-m.top-dy+map.scrollTop,0,9999)+'px'};
+    const up=()=>{t.classList.remove('drag');const c=cell();
+      put(t,Math.round(parseFloat(t.style.left)/c),Math.round(parseFloat(t.style.top)/c));
+      t.removeEventListener('pointermove',move);t.removeEventListener('pointerup',up)};
+    t.addEventListener('pointermove',move);t.addEventListener('pointerup',up);
+  });
+  t.addEventListener('keydown',e=>{
+    const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(d){e.preventDefault();put(t,+t.dataset.col+d[0],+t.dataset.row+d[1])}
+  });
+});
+
+/* Sidebar tabs */
+function showTab(name){
+  const chat=name==='chat';
+  $('tab-chat').setAttribute('aria-selected',chat);$('tab-tokens').setAttribute('aria-selected',!chat);
+  $('panel-chat').classList.toggle('hidden',!chat);$('panel-tokens').classList.toggle('hidden',chat);
+}
+$('tab-chat').onclick=()=>showTab('chat');
+$('tab-tokens').onclick=()=>showTab('tokens');
+$('toggleSidebar').onclick=()=>$('sidebar').classList.toggle('open');
+
+/* Dice roller */
+function log(who,text,isRoll){
+  const row=document.createElement('div');row.className='entry';
+  row.innerHTML=`<span class="who">${who}:</span> <span class="${isRoll?'roll':''}">${text}</span>`;
+  $('log').append(row);$('log').scrollTop=$('log').scrollHeight;
+}
+function rollDice(expr){
+  const m=expr.trim().match(/^(\d*)d(\d+)\s*([+-]\s*\d+)?$/i);
+  if(!m)return null;
+  const n=parseInt(m[1]||'1',10),sides=parseInt(m[2],10),mod=m[3]?parseInt(m[3].replace(/\s/g,''),10):0;
+  const rolls=Array.from({length:n},()=>1+Math.floor(Math.random()*sides));
+  const total=rolls.reduce((a,b)=>a+b,0)+mod;
+  return `${total} (${rolls.join(', ')}${mod?(mod>0?' + '+mod:' - '+Math.abs(mod)):''})`;
+}
+function send(){
+  const v=$('input').value.trim();if(!v)return;
+  const r=rollDice(v);
+  if(r)log('You rolled '+v,r,true);else log('You',v,false);
+  $('input').value='';
+}
+$('send').onclick=send;
+$('input').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+log('System','Welcome to the table. Type a roll like 2d6+3.',false);
+</script>
+</body>
+</html>
