@@ -56,8 +56,8 @@ body.role-player .token.under-fog{display:none}
 body.role-gm .token.under-fog{opacity:.6;outline:2px dashed var(--muted);outline-offset:2px}
 body.layer-tokens-off .token{display:none}
 .barwrap{position:absolute;left:0;bottom:100%;width:100%;display:flex;flex-direction:column;gap:2px;margin-bottom:3px}
-.barrow{position:relative;width:100%;height:19px;background:rgba(0,0,0,.3);border-radius:2px;overflow:hidden}
-.bartext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 15px var(--sans);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap;overflow:hidden;padding:0 2px}
+.barrow{position:relative;width:100%;height:calc(var(--cell) * .32);background:rgba(0,0,0,.3);border-radius:2px;overflow:hidden}
+.bartext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 calc(var(--cell) * .24) var(--sans);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap;overflow:hidden;padding:0 2px}
 .gear{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:10px;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:4;padding:0}
 .token.selected .gear{display:flex}
 .tsettings{position:absolute;z-index:5;width:220px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none}
@@ -255,7 +255,7 @@ function renderBars(t){
   if(!wrap){wrap=document.createElement('div');wrap.className='barwrap';t.el.append(wrap)}
   wrap.innerHTML=t.bars.map((b,i)=>{
     const pct=clamp(b.max>0?(b.value/b.max*100):0,0,100);
-    return `<div class="barrow"><div class="barfill bar${i%5}" style="width:${pct}%"></div><span class="bartext">${b.label}: ${b.value}/${b.max}</span></div>`;
+    return `<div class="barrow"><div class="barfill bar${i%5}" style="width:${pct}%"></div><span class="bartext">${b.value}/${b.max}</span></div>`;
   }).join('');
 }
 
