@@ -55,8 +55,15 @@ body.role-player .token.gm-hidden{display:none}
 body.role-player .token.under-fog{display:none}
 body.role-gm .token.under-fog{opacity:.6;outline:2px dashed var(--muted);outline-offset:2px}
 body.layer-tokens-off .token{display:none}
-.barwrap{position:absolute;left:0;bottom:100%;width:100%;display:flex;flex-direction:column;gap:2px;margin-bottom:3px;pointer-events:none}
-.barrow{position:relative;width:100%;height:5px;background:rgba(0,0,0,.3);border-radius:2px;overflow:hidden}
+.barwrap{position:absolute;left:0;bottom:100%;width:100%;display:flex;flex-direction:column;gap:2px;margin-bottom:3px}
+.barrow{position:relative;width:100%;height:11px;background:rgba(0,0,0,.3);border-radius:2px;overflow:hidden}
+.bartext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 7px var(--sans);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap;overflow:hidden;padding:0 2px}
+.gear{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:10px;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:4;padding:0}
+.token.selected .gear{display:flex}
+.tsettings{position:absolute;z-index:5;width:220px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none}
+.tsettings.open{display:block}
+.tsettings h4{font:600 .85rem var(--serif);margin:0 0 8px}
+.tsettings .close{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:.85rem}
 .barfill{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
 .bar0{background:#4caf72}.bar1{background:#e2574c}.bar2{background:#4c8ee2}.bar3{background:#e2b44c}.bar4{background:#b084e8}
 
@@ -134,6 +141,12 @@ body.layer-tokens-off .token{display:none}
       <div class="playarea" id="playarea">
         <div class="gridlayer" id="gridlayer"></div>
         <div class="fog" id="fog"></div>
+        <div class="tsettings" id="tsettings">
+          <button class="close" id="tsClose" type="button" aria-label="Close">✕</button>
+          <h4 id="tsName"></h4>
+          <div class="barsedit" id="tsBars"></div>
+          <button class="addbar" id="tsAddBar" type="button">+ Add bar</button>
+        </div>
       </div>
     </div>
     <div class="zoom">
@@ -242,9 +255,52 @@ function renderBars(t){
   if(!wrap){wrap=document.createElement('div');wrap.className='barwrap';t.el.append(wrap)}
   wrap.innerHTML=t.bars.map((b,i)=>{
     const pct=clamp(b.max>0?(b.value/b.max*100):0,0,100);
-    return `<div class="barrow"><div class="barfill bar${i%5}" style="width:${pct}%"></div></div>`;
+    return `<div class="barrow"><div class="barfill bar${i%5}" style="width:${pct}%"></div><span class="bartext">${b.label}: ${b.value}/${b.max}</span></div>`;
   }).join('');
 }
+
+function renderTSBars(t){
+  const box=$('tsBars');
+  box.innerHTML=t.bars.map((b,i)=>`
+    <div class="baredit-row">
+      <input class="barlabel" data-i="${i}" value="${b.label}" aria-label="Bar label">
+      <input class="num barval" data-i="${i}" type="number" value="${b.value}" aria-label="Current value">
+      <span>/</span>
+      <input class="num barmax" data-i="${i}" type="number" value="${b.max}" aria-label="Max value">
+      <button class="x" data-i="${i}" aria-label="Remove bar">✕</button>
+    </div>`).join('');
+  box.querySelectorAll('.barlabel,.barval,.barmax').forEach(inp=>inp.onchange=()=>{
+    const bar=t.bars[+inp.dataset.i];
+    if(inp.classList.contains('barlabel'))bar.label=inp.value;
+    if(inp.classList.contains('barval'))bar.value=parseFloat(inp.value)||0;
+    if(inp.classList.contains('barmax'))bar.max=parseFloat(inp.value)||0;
+    renderBars(t);renderTokenLists();
+  });
+  box.querySelectorAll('.x').forEach(b=>b.onclick=()=>{
+    t.bars.splice(+b.dataset.i,1);
+    renderBars(t);renderTSBars(t);renderTokenLists();
+  });
+}
+
+function openSettings(t){
+  tokens.forEach(x=>x.el.classList.toggle('selected',x===t));
+  const ts=$('tsettings'),c=cell();
+  ts.dataset.id=t.id;
+  $('tsName').textContent=t.el.dataset.name;
+  renderTSBars(t);
+  ts.style.left=(parseFloat(t.el.style.left)+c+8)+'px';
+  ts.style.top=parseFloat(t.el.style.top)+'px';
+  ts.classList.add('open');
+  $('tsAddBar').onclick=()=>{t.bars.push({label:'Bar',value:10,max:10});renderBars(t);renderTSBars(t);renderTokenLists();};
+}
+function closeSettings(){
+  $('tsettings').classList.remove('open');
+  tokens.forEach(x=>x.el.classList.remove('selected'));
+}
+$('tsClose').onclick=closeSettings;
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('.token')&&!e.target.closest('.tsettings'))closeSettings();
+},true);
 
 function makeToken(d){
   const el=document.createElement('div');
@@ -254,19 +310,28 @@ function makeToken(d){
   el.dataset.name=d.name;
   el.setAttribute('aria-label',d.name+(d.hidden?' token, hidden from players.':' token.')+' Drag or use arrow keys to move.');
   el.textContent=(d.name.trim()[0]||'?').toUpperCase();
+  const gear=document.createElement('button');
+  gear.type='button';gear.className='gear';gear.textContent='⚙';gear.setAttribute('aria-label','Token settings');
+  el.append(gear);
   playarea.append(el);
   const t={id:d.id,el,bars:d.bars||[]};
   put(t,d.col,d.row);
   renderBars(t);
+  gear.addEventListener('click',e=>{e.stopPropagation();openSettings(t)});
   el.addEventListener('pointerdown',e=>{
+    if(e.target===gear)return;
     e.stopPropagation();
+    const startX=e.clientX,startY=e.clientY;
     el.setPointerCapture(e.pointerId);el.classList.add('drag');
     const r=el.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+    let moved=false;
     const move=ev=>{const m=playarea.getBoundingClientRect(),c=cell();
+      if(Math.abs(ev.clientX-startX)>4||Math.abs(ev.clientY-startY)>4)moved=true;
       el.style.left=clamp(ev.clientX-m.left-dx,0,9999)+'px';
       el.style.top=clamp(ev.clientY-m.top-dy,0,9999)+'px'};
     const up=()=>{el.classList.remove('drag');const c=cell();
-      put(t,Math.round(parseFloat(el.style.left)/c),Math.round(parseFloat(el.style.top)/c));
+      if(moved){put(t,Math.round(parseFloat(el.style.left)/c),Math.round(parseFloat(el.style.top)/c))}
+      else{put(t,+el.dataset.col,+el.dataset.row);tokens.forEach(x=>x.el.classList.toggle('selected',x===t))}
       el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up)};
     el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);
   });
