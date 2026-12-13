@@ -218,7 +218,7 @@ tokens.forEach(t=>{
     e.stopPropagation();
     t.setPointerCapture(e.pointerId);t.classList.add('drag');
     const r=t.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
-    const move=ev=>{const m=canvas.getBoundingClientRect(),c=cell();
+    const move=ev=>{const m=playarea.getBoundingClientRect(),c=cell();
       t.style.left=clamp(ev.clientX-m.left-dx,0,9999)+'px';
       t.style.top=clamp(ev.clientY-m.top-dy,0,9999)+'px'};
     const up=()=>{t.classList.remove('drag');const c=cell();
