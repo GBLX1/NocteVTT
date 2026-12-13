@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Game room · NocteVTT</title>
-<meta name="claude:search" content="Game room screen for NocteVTT, a virtual tabletop app. A gridded battle map fills most of the screen with draggable circular tokens, and a sidebar on the right holds a dice roller with chat log and a list of tokens on the map. Dark indigo and teal look, matches the NocteVTT login and dashboard pages.">
+<meta name="claude:search" content="Game room screen for NocteVTT, a virtual tabletop app. A gridded battle map with draggable tokens and a fog-of-war overlay, plus a sidebar with chat/dice roller, a token list, and GM-only tools (fog painting, reveal/hide, token visibility) shown only when viewing as Game Master. Dark indigo and teal look, matches the NocteVTT login and dashboard pages.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#eef1f8;--panel:#ffffff;--line:#c4cce4;--text:#141a2e;--muted:#566083;
-  --accent:#0d7f74;--accent-ink:#ffffff;--grid:#d3d9ee;
+  --accent:#0d7f74;--accent-ink:#ffffff;--grid:#d3d9ee;--fog:#0a0e1c;
   --serif:'Fraunces',Georgia,serif;--sans:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
   --cell:48px;--sidebar:300px;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -23,26 +23,36 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);overflow:hidden}
 .room{height:100%;display:grid;grid-template-columns:1fr var(--sidebar);grid-template-rows:auto 1fr}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
-header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:calc(12px + env(safe-area-inset-top,0px)) 20px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
 .title{font:600 1.05rem var(--serif)}
+.head-right{display:flex;align-items:center;gap:10px}
+.role{font:500 .85rem var(--sans);color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 10px}
 .back{font:500 .85rem var(--sans);color:var(--muted);background:none;border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
 
 .map{position:relative;overflow:auto;touch-action:none;
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
   background-size:var(--cell) var(--cell)}
+.fog{position:absolute;top:0;left:0;width:0;height:0}
+.fogcell{position:absolute;width:var(--cell);height:var(--cell);background:var(--fog);transition:opacity .15s}
+.fogcell.revealed{opacity:0;pointer-events:none}
+body.role-gm .fogcell:not(.revealed){opacity:.45}
+body.fogpaint .map{cursor:crosshair}
 .token{position:absolute;width:var(--cell);height:var(--cell);border-radius:50%;display:grid;place-items:center;
   font:600 1.1rem var(--serif);color:#141a2e;cursor:grab;user-select:none;border:3px solid var(--panel);
-  box-shadow:0 0 0 1px var(--line);transition:left .12s,top .12s}
+  box-shadow:0 0 0 1px var(--line);transition:left .12s,top .12s,opacity .15s;z-index:1}
 .token.drag{cursor:grabbing;transition:none;z-index:2;box-shadow:0 0 0 2px var(--accent)}
 .token:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.token.gm-hidden{border-style:dashed}
+body.role-gm .token.gm-hidden{opacity:.55}
+body.role-player .token.gm-hidden{display:none}
 .t1{background:#e8b04a}.t2{background:#b79cf2}.t3{background:#6fd0c3}.t4{background:#e38b8b}
 
 .sidebar{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
-.tabs button{flex:1;font:500 .88rem var(--sans);padding:12px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+.tabs button{flex:1;font:500 .85rem var(--sans);padding:12px 6px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
 .tabs button[aria-selected="true"]{color:var(--text);border-color:var(--accent)}
-.panel{flex:1;min-height:0;display:flex;flex-direction:column}
+.panel{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
 .hidden{display:none}
 
 #log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
@@ -53,11 +63,21 @@ header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-be
 .composer input{flex:1;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px 10px}
 .composer button{font:600 .85rem var(--sans);padding:0 14px;border:0;border-radius:7px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
 
-.tokenlist{list-style:none;margin:0;padding:10px;display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+.tokenlist{list-style:none;margin:0;padding:10px;display:flex;flex-direction:column;gap:6px}
 .tokenlist li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tokenlist li span.name{flex:1}
 .dot{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+.eye{font:500 .78rem var(--sans);border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);padding:4px 8px;cursor:pointer}
+.eye[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
 
-:is(button,input):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#panel-gm{padding:14px 16px;gap:14px}
+#panel-gm h3{font:600 .9rem var(--sans);margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.gm-row{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.gm-btn{font:500 .85rem var(--sans);padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--text);cursor:pointer}
+.gm-btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.gm-note{font-size:.82rem;color:var(--muted);margin:0 0 16px}
+
+:is(button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:720px){
   .room{grid-template-columns:1fr}
   .sidebar{position:fixed;right:0;top:0;bottom:0;width:min(85vw,320px);transform:translateX(100%);transition:transform .2s;z-index:6}
@@ -66,24 +86,32 @@ header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-be
 }
 </style>
 </head>
-<body>
+<body class="role-gm">
 <div class="room">
   <header>
     <span class="title">The Sunken Spire</span>
-    <button class="back" id="toggleSidebar" type="button">Tools</button>
+    <div class="head-right">
+      <select class="role" id="roleSwitch" aria-label="Viewing as">
+        <option value="gm">Viewing as: Game Master</option>
+        <option value="player">Viewing as: Player</option>
+      </select>
+      <button class="back" id="toggleSidebar" type="button">Tools</button>
+    </div>
   </header>
 
   <section class="map" id="map" aria-label="Battle map">
-    <div class="token t1" data-c="3" data-r="3" tabindex="0" role="button" aria-label="Knight token. Drag or use arrow keys to move.">K</div>
-    <div class="token t2" data-c="6" data-r="2" tabindex="0" role="button" aria-label="Mage token. Drag or use arrow keys to move.">M</div>
-    <div class="token t3" data-c="5" data-r="5" tabindex="0" role="button" aria-label="Rogue token. Drag or use arrow keys to move.">R</div>
-    <div class="token t4" data-c="8" data-r="4" tabindex="0" role="button" aria-label="Goblin token. Drag or use arrow keys to move.">G</div>
+    <div class="fog" id="fog"></div>
+    <div class="token t1" data-c="3" data-r="3" tabindex="0" role="button" data-name="Knight" aria-label="Knight token. Drag or use arrow keys to move.">K</div>
+    <div class="token t2" data-c="6" data-r="2" tabindex="0" role="button" data-name="Mage" aria-label="Mage token. Drag or use arrow keys to move.">M</div>
+    <div class="token t3" data-c="5" data-r="5" tabindex="0" role="button" data-name="Rogue" aria-label="Rogue token. Drag or use arrow keys to move.">R</div>
+    <div class="token t4 gm-hidden" data-c="8" data-r="4" tabindex="0" role="button" data-name="Goblin" aria-label="Goblin token, hidden from players. Drag or use arrow keys to move.">G</div>
   </section>
 
   <aside class="sidebar" id="sidebar">
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-chat" aria-selected="true" type="button">Chat & dice</button>
       <button role="tab" id="tab-tokens" aria-selected="false" type="button">Tokens</button>
+      <button role="tab" id="tab-gm" aria-selected="false" type="button">GM tools</button>
     </div>
 
     <div class="panel" id="panel-chat">
@@ -95,23 +123,41 @@ header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-be
     </div>
 
     <div class="panel hidden" id="panel-tokens">
-      <ul class="tokenlist">
-        <li><span class="dot" style="background:#e8b04a"></span>Knight</li>
-        <li><span class="dot" style="background:#b79cf2"></span>Mage</li>
-        <li><span class="dot" style="background:#6fd0c3"></span>Rogue</li>
-        <li><span class="dot" style="background:#e38b8b"></span>Goblin</li>
-      </ul>
+      <ul class="tokenlist" id="tokenlist"></ul>
+    </div>
+
+    <div class="panel hidden" id="panel-gm">
+      <h3>Fog of war</h3>
+      <p class="gm-note">Toggle "Paint fog" then click or drag over the map to reveal or hide tiles. Players only see revealed tiles; you see hidden tiles dimmed.</p>
+      <div class="gm-row">
+        <button class="gm-btn" id="paintFog" type="button" aria-pressed="false">Paint fog</button>
+        <button class="gm-btn" id="revealAll" type="button">Reveal all</button>
+        <button class="gm-btn" id="hideAll" type="button">Hide all</button>
+      </div>
+      <h3>Token visibility</h3>
+      <p class="gm-note">Hide a token (like a monster) from players until you're ready to reveal it.</p>
+      <ul class="tokenlist" id="gmTokenlist"></ul>
     </div>
   </aside>
 </div>
 
 <script>
 const $=id=>document.getElementById(id);
-
-/* Tokens: drag or arrow-key, snapping to the grid */
-const map=$('map'),tokens=[...document.querySelectorAll('.token')];
+const map=$('map'),fog=$('fog'),tokens=[...document.querySelectorAll('.token')];
 const cell=()=>parseFloat(getComputedStyle(map).getPropertyValue('--cell'));
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+
+/* Role */
+function applyRole(role){
+  document.body.classList.toggle('role-gm',role==='gm');
+  document.body.classList.toggle('role-player',role==='player');
+  $('tab-gm').classList.toggle('hidden',role!=='gm');
+  if(role!=='gm'&&$('tab-gm').getAttribute('aria-selected')==='true')showTab('chat');
+}
+$('roleSwitch').onchange=e=>applyRole(e.target.value);
+applyRole('gm');
+
+/* Tokens: drag or arrow-key, snapping to the grid */
 function put(t,col,row){const c=cell();col=Math.max(0,col);row=Math.max(0,row);
   t.dataset.col=col;t.dataset.row=row;t.style.left=col*c+'px';t.style.top=row*c+'px'}
 tokens.forEach(t=>{
@@ -133,15 +179,72 @@ tokens.forEach(t=>{
   });
 });
 
+/* Token lists (shared render for Tokens tab + GM tab) */
+function renderTokenLists(){
+  const mk=(gm)=>tokens.map(t=>{
+    const hidden=t.classList.contains('gm-hidden');
+    const dot=`<span class="dot" style="background:${getComputedStyle(t).backgroundColor}"></span>`;
+    const name=`<span class="name">${t.dataset.name}</span>`;
+    const btn=gm?`<button class="eye" data-token="${t.dataset.name}" aria-pressed="${hidden}">${hidden?'Hidden':'Visible'}</button>`:'';
+    return `<li>${dot}${name}${btn}</li>`;
+  }).join('');
+  $('tokenlist').innerHTML=mk(false);
+  $('gmTokenlist').innerHTML=mk(true);
+  $('gmTokenlist').querySelectorAll('.eye').forEach(b=>b.onclick=()=>{
+    const t=tokens.find(x=>x.dataset.name===b.dataset.token);
+    t.classList.toggle('gm-hidden');
+    renderTokenLists();
+  });
+}
+renderTokenLists();
+
 /* Sidebar tabs */
 function showTab(name){
-  const chat=name==='chat';
-  $('tab-chat').setAttribute('aria-selected',chat);$('tab-tokens').setAttribute('aria-selected',!chat);
-  $('panel-chat').classList.toggle('hidden',!chat);$('panel-tokens').classList.toggle('hidden',chat);
+  const ids=['chat','tokens','gm'];
+  ids.forEach(id=>{
+    $('tab-'+id).setAttribute('aria-selected',id===name);
+    $('panel-'+id).classList.toggle('hidden',id!==name);
+  });
 }
 $('tab-chat').onclick=()=>showTab('chat');
 $('tab-tokens').onclick=()=>showTab('tokens');
+$('tab-gm').onclick=()=>showTab('gm');
 $('toggleSidebar').onclick=()=>$('sidebar').classList.toggle('open');
+
+/* Fog of war: a grid of cells generated to cover a generous play area */
+const FOG_COLS=24,FOG_ROWS=16;
+function buildFog(){
+  const c=cell();
+  fog.style.width=FOG_COLS*c+'px';fog.style.height=FOG_ROWS*c+'px';
+  let html='';
+  for(let r=0;r<FOG_ROWS;r++)for(let col=0;col<FOG_COLS;col++)
+    html+=`<div class="fogcell" data-col="${col}" data-row="${r}" style="left:${col*c}px;top:${r*c}px"></div>`;
+  fog.innerHTML=html;
+}
+buildFog();
+let painting=false,paintMode=true;
+$('paintFog').onclick=()=>{
+  painting=!painting;
+  $('paintFog').setAttribute('aria-pressed',painting);
+  document.body.classList.toggle('fogpaint',painting);
+};
+function toggleCell(el,force){
+  const reveal=force!==undefined?force:!el.classList.contains('revealed');
+  el.classList.toggle('revealed',reveal);
+}
+fog.addEventListener('pointerdown',e=>{
+  if(!painting||!e.target.classList.contains('fogcell'))return;
+  paintMode=!e.target.classList.contains('revealed');
+  toggleCell(e.target,paintMode);
+  const move=ev=>{
+    const el=document.elementFromPoint(ev.clientX,ev.clientY);
+    if(el&&el.classList.contains('fogcell'))toggleCell(el,paintMode);
+  };
+  const up=()=>{fog.removeEventListener('pointermove',move);fog.removeEventListener('pointerup',up)};
+  fog.addEventListener('pointermove',move);fog.addEventListener('pointerup',up);
+});
+$('revealAll').onclick=()=>fog.querySelectorAll('.fogcell').forEach(c=>c.classList.add('revealed'));
+$('hideAll').onclick=()=>fog.querySelectorAll('.fogcell').forEach(c=>c.classList.remove('revealed'));
 
 /* Dice roller */
 function log(who,text,isRoll){
