@@ -105,6 +105,7 @@ body.resizing{cursor:col-resize;user-select:none}
 .baredit-row{display:flex;align-items:center;gap:5px}
 .baredit-row input{width:0;flex:1;font:inherit;font-size:.82rem;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:4px 6px}
 .baredit-row input.num{flex:0 0 42px}
+.assignsel{width:100%;font:500 .8rem var(--sans);color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 6px;margin-bottom:6px}
 .baredit-row .x{flex:0 0 auto;border:0;background:none;color:var(--muted);cursor:pointer;font-size:.85rem;padding:2px 5px}
 .addbar{align-self:flex-start;font:500 .78rem var(--sans);border:1px dashed var(--line);border-radius:6px;background:transparent;color:var(--muted);padding:4px 8px;cursor:pointer;margin-top:2px}
 
@@ -142,6 +143,7 @@ body.resizing{cursor:col-resize;user-select:none}
         <option value="gm">Viewing as: Game Master</option>
         <option value="player">Viewing as: Player</option>
       </select>
+      <select class="role hidden" id="playerSwitch" aria-label="Playing as"></select>
       <button class="back" id="toggleSidebar" type="button">Tools</button>
     </div>
   </header>
@@ -155,9 +157,13 @@ body.resizing{cursor:col-resize;user-select:none}
           <button class="close" id="tsClose" type="button" aria-label="Close">✕</button>
           <input id="tsName" aria-label="Token name">
           <div class="tsimg-row">
-            <label class="filebtn" for="tsImage">Change image</label>
+            <label class="filebtn" for="tsImage">Upload image</label>
             <input id="tsImage" type="file" accept="image/*" class="hidden">
             <button class="gm-btn" id="tsRemoveImage" type="button">Remove image</button>
+          </div>
+          <div class="tsimg-row">
+            <input id="tsImageUrl" placeholder="...or paste an image URL" autocomplete="off">
+            <button class="gm-btn" id="tsUseUrl" type="button">Use URL</button>
           </div>
           <div class="barsedit" id="tsBars"></div>
           <button class="addbar" id="tsAddBar" type="button">+ Add bar</button>
@@ -221,8 +227,32 @@ body.resizing{cursor:col-resize;user-select:none}
         <button id="addToken" type="button">Add</button>
       </div>
       <div class="addtoken">
-        <label class="filebtn" for="newTokenImage">Upload image (optional)</label>
+        <label class="filebtn" for="newTokenImage">Upload image</label>
         <input id="newTokenImage" type="file" accept="image/*" class="hidden">
+        <input id="newTokenImageUrl" placeholder="...or paste an image URL" autocomplete="off">
+      </div>
+      <h3>Players</h3>
+      <p class="gm-note">Add your players, then assign each token to one below. Players can only move tokens assigned to them.</p>
+      <div class="addtoken">
+        <input id="newPlayerName" placeholder="Player name" autocomplete="off">
+        <button id="addPlayer" type="button">Add</button>
+      </div>
+      <ul class="tokenlist" id="playerlist"></ul>
+      <h3>Jukebox</h3>
+      <p class="gm-note">Paste a direct audio link (.mp3, .ogg, etc.). YouTube and streaming-site links won't play directly.</p>
+      <div class="addtoken">
+        <input id="jukeboxUrl" placeholder="https://.../song.mp3" autocomplete="off">
+        <button id="jukeboxLoad" type="button">Load</button>
+      </div>
+      <div class="gm-row">
+        <button class="gm-btn" id="jukeboxPlay" type="button">Play</button>
+        <button class="gm-btn" id="jukeboxPause" type="button">Pause</button>
+        <button class="gm-btn" id="jukeboxStop" type="button">Stop</button>
+        <button class="gm-btn" id="jukeboxRewind" type="button">Rewind</button>
+        <button class="gm-btn" id="jukeboxReload" type="button">Reload</button>
+      </div>
+      <p class="gm-note" id="jukeboxNowPlaying">No track loaded.</p>
+      <audio id="jukeboxAudio" preload="none"></audio>
       <h3>Fog of war</h3>
       <p class="gm-note">Toggle "Paint fog" then click or drag over the map to reveal or hide tiles. Players only see revealed tiles; you see hidden tiles dimmed.</p>
       <div class="gm-row">
@@ -249,15 +279,45 @@ let tokens=[];
 let nextId=1;
 
 /* Role */
+let players=[];
+let currentPlayerName='';
+function refreshPlayerSwitch(){
+  $('playerSwitch').innerHTML=players.length
+    ?players.map(p=>`<option value="${p}">Playing as: ${p}</option>`).join('')
+    :'<option value="">No players added yet</option>';
+  if(!players.includes(currentPlayerName))currentPlayerName=players[0]||'';
+  $('playerSwitch').value=currentPlayerName;
+}
+function refreshPlayerList(){
+  $('playerlist').innerHTML=players.map(p=>
+    `<li><div class="trow"><span class="name">${p}</span><button class="eye" data-p="${p}">Remove</button></div></li>`
+  ).join('')||'<li><div class="trow"><span class="name" style="color:var(--muted)">No players yet.</span></div></li>';
+  $('playerlist').querySelectorAll('.eye').forEach(b=>b.onclick=()=>{
+    players=players.filter(p=>p!==b.dataset.p);
+    tokens.forEach(t=>{if(t.assignedTo===b.dataset.p)t.assignedTo=null});
+    refreshPlayerSwitch();refreshPlayerList();renderTokenLists();
+  });
+}
+$('addPlayer').onclick=()=>{
+  const name=$('newPlayerName').value.trim();
+  if(!name||players.includes(name))return;
+  players.push(name);$('newPlayerName').value='';
+  refreshPlayerSwitch();refreshPlayerList();renderTokenLists();
+};
+
 function applyRole(role){
   document.body.classList.toggle('role-gm',role==='gm');
   document.body.classList.toggle('role-player',role==='player');
   $('tab-gm').classList.toggle('hidden',role!=='gm');
   $('tab-layers').classList.toggle('hidden',role!=='gm');
+  $('tab-tokens').classList.toggle('hidden',role!=='gm');
+  $('playerSwitch').classList.toggle('hidden',role!=='player');
+  if(role==='player')refreshPlayerSwitch();
   const current=document.querySelector('.tabs button[aria-selected="true"]').id;
-  if(role!=='gm'&&(current==='tab-gm'||current==='tab-layers'))showTab('chat');
+  if(role!=='gm'&&(current==='tab-gm'||current==='tab-layers'||current==='tab-tokens'))showTab('chat');
 }
 $('roleSwitch').onchange=e=>applyRole(e.target.value);
+$('playerSwitch').onchange=e=>{currentPlayerName=e.target.value};
 
 /* Canvas sizing: generous fixed size, plus a blank void margin top-left for scroll room */
 function sizeCanvas(){
@@ -336,6 +396,11 @@ function openSettings(t){
     reader.readAsDataURL(file);
   };
   $('tsRemoveImage').onclick=()=>{t.image=null;applyTokenLook(t);renderTokenLists();$('tsImage').value='';};
+  $('tsImageUrl').value='';
+  $('tsUseUrl').onclick=()=>{
+    const v=$('tsImageUrl').value.trim();if(!v)return;
+    t.image=v;applyTokenLook(t);renderTokenLists();
+  };
 }
 function closeSettings(){
   $('tsettings').classList.remove('open');
@@ -372,7 +437,7 @@ function makeToken(d){
   gear.type='button';gear.className='gear';gear.textContent='⚙';gear.setAttribute('aria-label','Token settings');
   el.append(gear);
   playarea.append(el);
-  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null};
+  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null};
   applyTokenLook(t);
   put(t,d.col,d.row);
   renderBars(t);
@@ -380,16 +445,17 @@ function makeToken(d){
   el.addEventListener('pointerdown',e=>{
     if(e.target===gear)return;
     e.stopPropagation();
+    const canDrag=document.body.classList.contains('role-gm')||(t.assignedTo&&t.assignedTo===currentPlayerName);
     const startX=e.clientX,startY=e.clientY;
-    el.setPointerCapture(e.pointerId);el.classList.add('drag');
+    el.setPointerCapture(e.pointerId);if(canDrag)el.classList.add('drag');
     const r=el.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
     let moved=false;
-    const move=ev=>{const m=playarea.getBoundingClientRect(),c=cell();
+    const move=ev=>{if(!canDrag)return;const m=playarea.getBoundingClientRect(),c=cell();
       if(Math.abs(ev.clientX-startX)>4||Math.abs(ev.clientY-startY)>4)moved=true;
       el.style.left=clamp(ev.clientX-m.left-dx,0,9999)+'px';
       el.style.top=clamp(ev.clientY-m.top-dy,0,9999)+'px'};
     const up=()=>{el.classList.remove('drag');const c=cell();
-      if(moved){put(t,Math.round(parseFloat(el.style.left)/c),Math.round(parseFloat(el.style.top)/c))}
+      if(canDrag&&moved){put(t,Math.round(parseFloat(el.style.left)/c),Math.round(parseFloat(el.style.top)/c))}
       else{put(t,+el.dataset.col,+el.dataset.row);tokens.forEach(x=>x.el.classList.toggle('selected',x===t))}
       el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up)};
     el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);
@@ -419,13 +485,26 @@ $('addToken').onclick=()=>{
   if(tokens.some(t=>t.el.dataset.name===name))name+=' '+nextId;
   const finish=(image)=>{
     makeToken({id:nextId++,name,color:$('newTokenColor').value,image,col:VOID_COLS+2,row:VOID_ROWS+2,hidden:false,bars:[]});
-    $('newTokenName').value='';$('newTokenImage').value='';
+    $('newTokenName').value='';$('newTokenImage').value='';$('newTokenImageUrl').value='';
     refreshTokenFog();renderTokenLists();
   };
-  const file=$('newTokenImage').files[0];
+  const file=$('newTokenImage').files[0],urlVal=$('newTokenImageUrl').value.trim();
   if(file){const reader=new FileReader();reader.onload=()=>finish(reader.result);reader.readAsDataURL(file);}
-  else finish(null);
+  else finish(urlVal||null);
 };
+
+/* Jukebox */
+const jukeboxAudio=$('jukeboxAudio');
+$('jukeboxLoad').onclick=()=>{
+  const url=$('jukeboxUrl').value.trim();if(!url)return;
+  jukeboxAudio.src=url;jukeboxAudio.load();jukeboxAudio.play().catch(()=>{});
+  $('jukeboxNowPlaying').textContent='Now playing: '+url;
+};
+$('jukeboxPlay').onclick=()=>jukeboxAudio.play().catch(()=>{});
+$('jukeboxPause').onclick=()=>jukeboxAudio.pause();
+$('jukeboxStop').onclick=()=>{jukeboxAudio.pause();jukeboxAudio.currentTime=0};
+$('jukeboxRewind').onclick=()=>{jukeboxAudio.currentTime=0};
+$('jukeboxReload').onclick=()=>{if(jukeboxAudio.src)jukeboxAudio.load()};
 
 /* Zoom: changes --cell, then rebuilds everything that depends on cell size */
 let zoomPx=48;
@@ -459,6 +538,8 @@ function renderTokenLists(){
     const hidden=t.el.classList.contains('gm-hidden');
     const dot=`<span class="dot" style="${swatch(t)}"></span>`;
     const eye=`<button class="eye" data-id="${t.id}" aria-pressed="${hidden}">${hidden?'Hidden':'Visible'}</button>`;
+    const assignOpts=['<option value="">Unassigned</option>'].concat(players.map(p=>`<option value="${p}"${t.assignedTo===p?' selected':''}>${p}</option>`)).join('');
+    const assign=`<select class="assignsel" data-id="${t.id}" aria-label="Assign to player">${assignOpts}</select>`;
     const bars=t.bars.map((b,i)=>`
       <div class="baredit-row">
         <input class="barlabel" data-id="${t.id}" data-i="${i}" value="${b.label}" aria-label="Bar label">
@@ -468,8 +549,12 @@ function renderTokenLists(){
         <button class="x" data-id="${t.id}" data-i="${i}" aria-label="Remove bar">✕</button>
       </div>`).join('');
     return `<li><div class="trow">${dot}<span class="name">${t.el.dataset.name}</span>${eye}</div>
-      <div class="barsedit">${bars}<button class="addbar" data-id="${t.id}">+ Add bar</button></div></li>`;
+      <div class="barsedit">${assign}${bars}<button class="addbar" data-id="${t.id}">+ Add bar</button></div></li>`;
   }).join('');
+  $('gmTokenlist').querySelectorAll('.assignsel').forEach(sel=>sel.onchange=()=>{
+    const t=tokens.find(x=>x.id==sel.dataset.id);
+    t.assignedTo=sel.value||null;
+  });
   $('gmTokenlist').querySelectorAll('.eye').forEach(b=>b.onclick=()=>{
     const t=tokens.find(x=>x.id==b.dataset.id);
     t.el.classList.toggle('gm-hidden');
@@ -494,6 +579,7 @@ function renderTokenLists(){
   });
 }
 renderTokenLists();
+refreshPlayerSwitch();refreshPlayerList();
 
 /* Sidebar tabs */
 function showTab(name){
