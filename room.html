@@ -65,6 +65,11 @@ body.layer-tokens-off .token{display:none}
 .tsettings.open{display:block}
 .tsettings h4{font:600 .85rem var(--serif);margin:0 0 8px}
 .tsettings .close{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:.85rem}
+.tsettings #tsName{font:600 .95rem var(--serif);margin:0 0 10px;padding:6px 8px}
+.tsimg-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.filebtn{font:500 .78rem var(--sans);border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);padding:5px 9px;cursor:pointer}
+.token{background-size:cover;background-position:center}
+.token .letter{pointer-events:none}
 .barfill{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
 .bar0{background:#4caf72}.bar1{background:#e2574c}.bar2{background:#4c8ee2}.bar3{background:#e2b44c}.bar4{background:#b084e8}
 
@@ -144,7 +149,12 @@ body.layer-tokens-off .token{display:none}
         <div class="fog" id="fog"></div>
         <div class="tsettings" id="tsettings">
           <button class="close" id="tsClose" type="button" aria-label="Close">✕</button>
-          <h4 id="tsName"></h4>
+          <input id="tsName" aria-label="Token name">
+          <div class="tsimg-row">
+            <label class="filebtn" for="tsImage">Change image</label>
+            <input id="tsImage" type="file" accept="image/*" class="hidden">
+            <button class="gm-btn" id="tsRemoveImage" type="button">Remove image</button>
+          </div>
           <div class="barsedit" id="tsBars"></div>
           <button class="addbar" id="tsAddBar" type="button">+ Add bar</button>
         </div>
@@ -205,6 +215,9 @@ body.layer-tokens-off .token{display:none}
         </select>
         <button id="addToken" type="button">Add</button>
       </div>
+      <div class="addtoken">
+        <label class="filebtn" for="newTokenImage">Upload image (optional)</label>
+        <input id="newTokenImage" type="file" accept="image/*" class="hidden">
       <h3>Fog of war</h3>
       <p class="gm-note">Toggle "Paint fog" then click or drag over the map to reveal or hide tiles. Players only see revealed tiles; you see hidden tiles dimmed.</p>
       <div class="gm-row">
@@ -299,12 +312,25 @@ function openSettings(t){
   tokens.forEach(x=>x.el.classList.toggle('selected',x===t));
   const ts=$('tsettings'),c=cell();
   ts.dataset.id=t.id;
-  $('tsName').textContent=t.el.dataset.name;
+  $('tsName').value=t.el.dataset.name;
   renderTSBars(t);
   ts.style.left=(parseFloat(t.el.style.left)+c+8)+'px';
   ts.style.top=parseFloat(t.el.style.top)+'px';
   ts.classList.add('open');
   $('tsAddBar').onclick=()=>{t.bars.push({label:'Bar',value:10,max:10});renderBars(t);renderTSBars(t);renderTokenLists();};
+  $('tsName').oninput=()=>{
+    const v=$('tsName').value.trim()||'Token';
+    t.el.dataset.name=v;
+    t.el.setAttribute('aria-label',v+(t.el.classList.contains('gm-hidden')?' token, hidden from players.':' token.')+' Drag or use arrow keys to move.');
+    applyTokenLook(t);renderTokenLists();
+  };
+  $('tsImage').onchange=e=>{
+    const file=e.target.files[0];if(!file)return;
+    const reader=new FileReader();
+    reader.onload=()=>{t.image=reader.result;applyTokenLook(t);renderTokenLists();};
+    reader.readAsDataURL(file);
+  };
+  $('tsRemoveImage').onclick=()=>{t.image=null;applyTokenLook(t);renderTokenLists();$('tsImage').value='';};
 }
 function closeSettings(){
   $('tsettings').classList.remove('open');
@@ -315,19 +341,34 @@ document.addEventListener('pointerdown',e=>{
   if(!e.target.closest('.token')&&!e.target.closest('.tsettings'))closeSettings();
 },true);
 
+function applyTokenLook(t){
+  const letter=t.el.querySelector('.letter');
+  if(t.image){
+    t.el.style.backgroundImage=`url(${t.image})`;
+    t.el.style.background='';
+    letter.textContent='';
+  }else{
+    t.el.style.backgroundImage='';
+    t.el.style.background=t.color;
+    letter.textContent=(t.el.dataset.name.trim()[0]||'?').toUpperCase();
+  }
+}
+
 function makeToken(d){
   const el=document.createElement('div');
   el.className='token'+(d.hidden?' gm-hidden':'');
-  el.style.background=d.color;
   el.tabIndex=0;el.setAttribute('role','button');
   el.dataset.name=d.name;
   el.setAttribute('aria-label',d.name+(d.hidden?' token, hidden from players.':' token.')+' Drag or use arrow keys to move.');
-  el.textContent=(d.name.trim()[0]||'?').toUpperCase();
+  const letter=document.createElement('span');
+  letter.className='letter';
+  el.append(letter);
   const gear=document.createElement('button');
   gear.type='button';gear.className='gear';gear.textContent='⚙';gear.setAttribute('aria-label','Token settings');
   el.append(gear);
   playarea.append(el);
-  const t={id:d.id,el,bars:d.bars||[]};
+  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null};
+  applyTokenLook(t);
   put(t,d.col,d.row);
   renderBars(t);
   gear.addEventListener('click',e=>{e.stopPropagation();openSettings(t)});
@@ -371,9 +412,14 @@ $('resizeMap').onclick=()=>{
 $('addToken').onclick=()=>{
   let name=$('newTokenName').value.trim()||'New token';
   if(tokens.some(t=>t.el.dataset.name===name))name+=' '+nextId;
-  makeToken({id:nextId++,name,color:$('newTokenColor').value,col:VOID_COLS+2,row:VOID_ROWS+2,hidden:false,bars:[]});
-  $('newTokenName').value='';
-  refreshTokenFog();renderTokenLists();
+  const finish=(image)=>{
+    makeToken({id:nextId++,name,color:$('newTokenColor').value,image,col:VOID_COLS+2,row:VOID_ROWS+2,hidden:false,bars:[]});
+    $('newTokenName').value='';$('newTokenImage').value='';
+    refreshTokenFog();renderTokenLists();
+  };
+  const file=$('newTokenImage').files[0];
+  if(file){const reader=new FileReader();reader.onload=()=>finish(reader.result);reader.readAsDataURL(file);}
+  else finish(null);
 };
 
 /* Zoom: changes --cell, then rebuilds everything that depends on cell size */
@@ -399,13 +445,14 @@ map.addEventListener('pointerdown',e=>{
 
 /* Token lists (Tokens tab is read-only; GM tab can hide tokens and manage bars) */
 function renderTokenLists(){
+  const swatch=t=>t.image?`background-image:url(${t.image});background-size:cover;background-position:center`:`background:${t.color}`;
   $('tokenlist').innerHTML=tokens.map(t=>{
-    const dot=`<span class="dot" style="background:${t.el.style.background}"></span>`;
+    const dot=`<span class="dot" style="${swatch(t)}"></span>`;
     return `<li><div class="trow">${dot}<span class="name">${t.el.dataset.name}</span></div></li>`;
   }).join('');
   $('gmTokenlist').innerHTML=tokens.map(t=>{
     const hidden=t.el.classList.contains('gm-hidden');
-    const dot=`<span class="dot" style="background:${t.el.style.background}"></span>`;
+    const dot=`<span class="dot" style="${swatch(t)}"></span>`;
     const eye=`<button class="eye" data-id="${t.id}" aria-pressed="${hidden}">${hidden?'Hidden':'Visible'}</button>`;
     const bars=t.bars.map((b,i)=>`
       <div class="baredit-row">
