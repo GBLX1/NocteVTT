@@ -76,7 +76,10 @@ body.layer-tokens-off .token{display:none}
 .zoom{position:absolute;right:14px;bottom:14px;display:flex;gap:6px;z-index:3}
 .zoom button{width:34px;height:34px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:600 1rem var(--sans);cursor:pointer}
 
-.sidebar{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.sidebar{position:relative;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.resizer{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:7;background:transparent}
+.resizer:hover,body.resizing .resizer{background:var(--accent)}
+body.resizing{cursor:col-resize;user-select:none}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
 .tabs button{flex:1;font:500 .82rem var(--sans);padding:12px 4px;border:0;background:none;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
 .tabs button[aria-selected="true"]{color:var(--text);border-color:var(--accent)}
@@ -122,6 +125,7 @@ body.layer-tokens-off .token{display:none}
 
 :is(button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:720px){
+  .resizer{display:none}
   .room{grid-template-columns:1fr}
   .sidebar{position:fixed;right:0;top:0;bottom:0;width:min(85vw,320px);transform:translateX(100%);transition:transform .2s;z-index:6}
   .sidebar.open{transform:translateX(0)}
@@ -168,6 +172,7 @@ body.layer-tokens-off .token{display:none}
   </section>
 
   <aside class="sidebar" id="sidebar">
+    <div class="resizer" id="resizer"></div>
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-chat" aria-selected="true" type="button">Chat</button>
       <button role="tab" id="tab-tokens" aria-selected="false" type="button">Tokens</button>
@@ -503,6 +508,19 @@ $('tab-tokens').onclick=()=>showTab('tokens');
 $('tab-layers').onclick=()=>showTab('layers');
 $('tab-gm').onclick=()=>showTab('gm');
 $('toggleSidebar').onclick=()=>$('sidebar').classList.toggle('open');
+
+/* Sidebar resize */
+$('resizer').addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  const startX=e.clientX,startWidth=$('sidebar').getBoundingClientRect().width;
+  document.body.classList.add('resizing');
+  const move=ev=>{
+    const w=clamp(startWidth-(ev.clientX-startX),220,560);
+    document.documentElement.style.setProperty('--sidebar',w+'px');
+  };
+  const up=()=>{document.body.classList.remove('resizing');document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up)};
+  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);
+});
 
 /* Map layers: show/hide whole layers */
 document.querySelectorAll('.switch').forEach(b=>b.onclick=()=>{
