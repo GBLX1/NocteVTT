@@ -123,6 +123,9 @@ body.resizing{cursor:col-resize;user-select:none}
 .addtoken input{flex:1;min-width:90px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
 .addtoken select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 6px}
 .addtoken button{font:600 .85rem var(--sans);padding:0 14px;border:0;border-radius:7px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.jukebox-video{margin:10px 0}
+.jukebox-video #jukeboxYT iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px}
+.jukebox-video #jukeboxSpotify iframe{width:100%;border:0;border-radius:8px}
 
 :is(button,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:720px){
@@ -239,9 +242,9 @@ body.resizing{cursor:col-resize;user-select:none}
       </div>
       <ul class="tokenlist" id="playerlist"></ul>
       <h3>Jukebox</h3>
-      <p class="gm-note">Paste a direct audio link (.mp3, .ogg, etc.). YouTube and streaming-site links won't play directly.</p>
+      <p class="gm-note">Paste a YouTube link, a Spotify link, or a direct audio file (.mp3, .ogg, etc.).</p>
       <div class="addtoken">
-        <input id="jukeboxUrl" placeholder="https://.../song.mp3" autocomplete="off">
+        <input id="jukeboxUrl" placeholder="YouTube, Spotify, or audio file link" autocomplete="off">
         <button id="jukeboxLoad" type="button">Load</button>
       </div>
       <div class="gm-row">
@@ -253,6 +256,10 @@ body.resizing{cursor:col-resize;user-select:none}
       </div>
       <p class="gm-note" id="jukeboxNowPlaying">No track loaded.</p>
       <audio id="jukeboxAudio" preload="none"></audio>
+      <div class="jukebox-video hidden" id="jukeboxVideoWrap">
+        <div id="jukeboxYT"></div>
+        <div id="jukeboxSpotify"></div>
+      </div>
       <h3>Fog of war</h3>
       <p class="gm-note">Toggle "Paint fog" then click or drag over the map to reveal or hide tiles. Players only see revealed tiles; you see hidden tiles dimmed.</p>
       <div class="gm-row">
@@ -495,16 +502,82 @@ $('addToken').onclick=()=>{
 
 /* Jukebox */
 const jukeboxAudio=$('jukeboxAudio');
+let jukeboxMode='audio',ytPlayer=null,spotifyController=null,ytApiRequested=false,spotifyApiRequested=false;
+let lastYtId=null,lastSpotify=null;
+
+function parseYouTubeId(url){
+  const m=url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+  return m?m[1]:null;
+}
+function parseSpotify(url){
+  const m=url.match(/open\.spotify\.com\/(track|album|playlist|episode|show)\/([a-zA-Z0-9]+)/);
+  return m?{type:m[1],id:m[2]}:null;
+}
+function clearJukebox(){
+  if(ytPlayer){try{ytPlayer.destroy()}catch(e){}ytPlayer=null}
+  if(spotifyController){try{spotifyController.destroy()}catch(e){}spotifyController=null}
+  $('jukeboxYT').innerHTML='';$('jukeboxSpotify').innerHTML='';
+  jukeboxAudio.pause();jukeboxAudio.removeAttribute('src');jukeboxAudio.load();
+}
+function ensureYT(cb){
+  if(window.YT&&window.YT.Player){cb();return}
+  const prev=window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady=()=>{if(prev)prev();cb()};
+  if(!ytApiRequested){ytApiRequested=true;const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.append(tag)}
+}
+function ensureSpotify(cb){
+  if(window.__spotifyIFrameAPI){cb(window.__spotifyIFrameAPI);return}
+  window.onSpotifyIframeApiReady=(IFrameAPI)=>{window.__spotifyIFrameAPI=IFrameAPI;cb(IFrameAPI)};
+  if(!spotifyApiRequested){spotifyApiRequested=true;const tag=document.createElement('script');tag.src='https://open.spotify.com/embed/iframe-api/v1';document.head.append(tag)}
+}
+function loadYouTube(id){
+  clearJukebox();jukeboxMode='youtube';lastYtId=id;
+  $('jukeboxVideoWrap').classList.remove('hidden');
+  ensureYT(()=>{ytPlayer=new YT.Player('jukeboxYT',{videoId:id,playerVars:{autoplay:1}})});
+}
+function loadSpotify(info){
+  clearJukebox();jukeboxMode='spotify';lastSpotify=info;
+  $('jukeboxVideoWrap').classList.remove('hidden');
+  ensureSpotify(IFrameAPI=>{
+    IFrameAPI.createController($('jukeboxSpotify'),{uri:`spotify:${info.type}:${info.id}`},ctrl=>{spotifyController=ctrl});
+  });
+}
 $('jukeboxLoad').onclick=()=>{
   const url=$('jukeboxUrl').value.trim();if(!url)return;
-  jukeboxAudio.src=url;jukeboxAudio.load();jukeboxAudio.play().catch(()=>{});
-  $('jukeboxNowPlaying').textContent='Now playing: '+url;
+  const yt=parseYouTubeId(url),sp=!yt&&parseSpotify(url);
+  if(yt){loadYouTube(yt);$('jukeboxNowPlaying').textContent='Now playing (YouTube): '+url}
+  else if(sp){loadSpotify(sp);$('jukeboxNowPlaying').textContent='Now playing (Spotify): '+url}
+  else{
+    clearJukebox();jukeboxMode='audio';$('jukeboxVideoWrap').classList.add('hidden');
+    jukeboxAudio.src=url;jukeboxAudio.load();jukeboxAudio.play().catch(()=>{});
+    $('jukeboxNowPlaying').textContent='Now playing: '+url;
+  }
 };
-$('jukeboxPlay').onclick=()=>jukeboxAudio.play().catch(()=>{});
-$('jukeboxPause').onclick=()=>jukeboxAudio.pause();
-$('jukeboxStop').onclick=()=>{jukeboxAudio.pause();jukeboxAudio.currentTime=0};
-$('jukeboxRewind').onclick=()=>{jukeboxAudio.currentTime=0};
-$('jukeboxReload').onclick=()=>{if(jukeboxAudio.src)jukeboxAudio.load()};
+$('jukeboxPlay').onclick=()=>{
+  if(jukeboxMode==='youtube'&&ytPlayer)ytPlayer.playVideo();
+  else if(jukeboxMode==='spotify'&&spotifyController)spotifyController.resume();
+  else jukeboxAudio.play().catch(()=>{});
+};
+$('jukeboxPause').onclick=()=>{
+  if(jukeboxMode==='youtube'&&ytPlayer)ytPlayer.pauseVideo();
+  else if(jukeboxMode==='spotify'&&spotifyController)spotifyController.pause();
+  else jukeboxAudio.pause();
+};
+$('jukeboxStop').onclick=()=>{
+  if(jukeboxMode==='youtube'&&ytPlayer){ytPlayer.pauseVideo();ytPlayer.seekTo(0)}
+  else if(jukeboxMode==='spotify'&&spotifyController){spotifyController.pause();spotifyController.seek(0)}
+  else{jukeboxAudio.pause();jukeboxAudio.currentTime=0}
+};
+$('jukeboxRewind').onclick=()=>{
+  if(jukeboxMode==='youtube'&&ytPlayer)ytPlayer.seekTo(0);
+  else if(jukeboxMode==='spotify'&&spotifyController)spotifyController.seek(0);
+  else jukeboxAudio.currentTime=0;
+};
+$('jukeboxReload').onclick=()=>{
+  if(jukeboxMode==='youtube'&&lastYtId)loadYouTube(lastYtId);
+  else if(jukeboxMode==='spotify'&&lastSpotify)loadSpotify(lastSpotify);
+  else if(jukeboxAudio.src)jukeboxAudio.load();
+};
 
 /* Zoom: changes --cell, then rebuilds everything that depends on cell size */
 let zoomPx=48;
