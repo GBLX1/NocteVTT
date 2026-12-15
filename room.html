@@ -471,8 +471,8 @@ function deleteToken(t){
 function applyTokenLook(t){
   const letter=t.el.querySelector('.letter');
   if(t.image){
-    t.el.style.backgroundImage=`url(${t.image})`;
     t.el.style.background='';
+    t.el.style.backgroundImage=`url(${t.image})`;
     letter.textContent='';
   }else{
     t.el.style.backgroundImage='';
