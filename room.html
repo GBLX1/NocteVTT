@@ -502,8 +502,7 @@ $('addToken').onclick=()=>{
 
 /* Jukebox */
 const jukeboxAudio=$('jukeboxAudio');
-let jukeboxMode='audio',ytPlayer=null,spotifyController=null,ytApiRequested=false,spotifyApiRequested=false;
-let lastYtId=null,lastSpotify=null;
+let jukeboxMode='audio',lastYtId=null,lastSpotify=null;
 
 function parseYouTubeId(url){
   const m=url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
@@ -513,34 +512,24 @@ function parseSpotify(url){
   const m=url.match(/open\.spotify\.com\/(track|album|playlist|episode|show)\/([a-zA-Z0-9]+)/);
   return m?{type:m[1],id:m[2]}:null;
 }
+function setJukeboxButtons(mode){
+  const audioOnly=mode==='audio';
+  ['jukeboxPlay','jukeboxPause','jukeboxRewind'].forEach(id=>$(id).classList.toggle('hidden',!audioOnly));
+}
 function clearJukebox(){
-  if(ytPlayer){try{ytPlayer.destroy()}catch(e){}ytPlayer=null}
-  if(spotifyController){try{spotifyController.destroy()}catch(e){}spotifyController=null}
   $('jukeboxYT').innerHTML='';$('jukeboxSpotify').innerHTML='';
   jukeboxAudio.pause();jukeboxAudio.removeAttribute('src');jukeboxAudio.load();
 }
-function ensureYT(cb){
-  if(window.YT&&window.YT.Player){cb();return}
-  const prev=window.onYouTubeIframeAPIReady;
-  window.onYouTubeIframeAPIReady=()=>{if(prev)prev();cb()};
-  if(!ytApiRequested){ytApiRequested=true;const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.append(tag)}
-}
-function ensureSpotify(cb){
-  if(window.__spotifyIFrameAPI){cb(window.__spotifyIFrameAPI);return}
-  window.onSpotifyIframeApiReady=(IFrameAPI)=>{window.__spotifyIFrameAPI=IFrameAPI;cb(IFrameAPI)};
-  if(!spotifyApiRequested){spotifyApiRequested=true;const tag=document.createElement('script');tag.src='https://open.spotify.com/embed/iframe-api/v1';document.head.append(tag)}
-}
 function loadYouTube(id){
-  clearJukebox();jukeboxMode='youtube';lastYtId=id;
+  clearJukebox();jukeboxMode='youtube';lastYtId=id;setJukeboxButtons('youtube');
   $('jukeboxVideoWrap').classList.remove('hidden');
-  ensureYT(()=>{ytPlayer=new YT.Player('jukeboxYT',{videoId:id,playerVars:{autoplay:1}})});
+  $('jukeboxYT').innerHTML=`<iframe src="https://www.youtube.com/embed/${id}?autoplay=1" title="YouTube player" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
 }
 function loadSpotify(info){
-  clearJukebox();jukeboxMode='spotify';lastSpotify=info;
+  clearJukebox();jukeboxMode='spotify';lastSpotify=info;setJukeboxButtons('spotify');
   $('jukeboxVideoWrap').classList.remove('hidden');
-  ensureSpotify(IFrameAPI=>{
-    IFrameAPI.createController($('jukeboxSpotify'),{uri:`spotify:${info.type}:${info.id}`},ctrl=>{spotifyController=ctrl});
-  });
+  const tall=info.type==='track'||info.type==='episode'?152:352;
+  $('jukeboxSpotify').innerHTML=`<iframe style="border-radius:12px" src="https://open.spotify.com/embed/${info.type}/${info.id}?utm_source=generator" width="100%" height="${tall}" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
 }
 $('jukeboxLoad').onclick=()=>{
   const url=$('jukeboxUrl').value.trim();if(!url)return;
@@ -548,31 +537,18 @@ $('jukeboxLoad').onclick=()=>{
   if(yt){loadYouTube(yt);$('jukeboxNowPlaying').textContent='Now playing (YouTube): '+url}
   else if(sp){loadSpotify(sp);$('jukeboxNowPlaying').textContent='Now playing (Spotify): '+url}
   else{
-    clearJukebox();jukeboxMode='audio';$('jukeboxVideoWrap').classList.add('hidden');
+    clearJukebox();jukeboxMode='audio';setJukeboxButtons('audio');$('jukeboxVideoWrap').classList.add('hidden');
     jukeboxAudio.src=url;jukeboxAudio.load();jukeboxAudio.play().catch(()=>{});
     $('jukeboxNowPlaying').textContent='Now playing: '+url;
   }
 };
-$('jukeboxPlay').onclick=()=>{
-  if(jukeboxMode==='youtube'&&ytPlayer)ytPlayer.playVideo();
-  else if(jukeboxMode==='spotify'&&spotifyController)spotifyController.resume();
-  else jukeboxAudio.play().catch(()=>{});
-};
-$('jukeboxPause').onclick=()=>{
-  if(jukeboxMode==='youtube'&&ytPlayer)ytPlayer.pauseVideo();
-  else if(jukeboxMode==='spotify'&&spotifyController)spotifyController.pause();
-  else jukeboxAudio.pause();
-};
+$('jukeboxPlay').onclick=()=>jukeboxAudio.play().catch(()=>{});
+$('jukeboxPause').onclick=()=>jukeboxAudio.pause();
 $('jukeboxStop').onclick=()=>{
-  if(jukeboxMode==='youtube'&&ytPlayer){ytPlayer.pauseVideo();ytPlayer.seekTo(0)}
-  else if(jukeboxMode==='spotify'&&spotifyController){spotifyController.pause();spotifyController.seek(0)}
+  if(jukeboxMode==='youtube'||jukeboxMode==='spotify'){clearJukebox();$('jukeboxVideoWrap').classList.add('hidden');$('jukeboxNowPlaying').textContent='Stopped.'}
   else{jukeboxAudio.pause();jukeboxAudio.currentTime=0}
 };
-$('jukeboxRewind').onclick=()=>{
-  if(jukeboxMode==='youtube'&&ytPlayer)ytPlayer.seekTo(0);
-  else if(jukeboxMode==='spotify'&&spotifyController)spotifyController.seek(0);
-  else jukeboxAudio.currentTime=0;
-};
+$('jukeboxRewind').onclick=()=>{jukeboxAudio.currentTime=0};
 $('jukeboxReload').onclick=()=>{
   if(jukeboxMode==='youtube'&&lastYtId)loadYouTube(lastYtId);
   else if(jukeboxMode==='spotify'&&lastSpotify)loadSpotify(lastSpotify);
