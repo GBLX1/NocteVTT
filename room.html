@@ -207,7 +207,7 @@ body.resizing{cursor:col-resize;user-select:none}
     <div class="panel" id="panel-chat">
       <div id="log"></div>
       <div class="composer">
-        <input id="input" placeholder="Say something, or /r 2d6+1d4+3" autocomplete="off">
+        <input id="input" placeholder="Say something, or /r (Knight:HP)+1d4" autocomplete="off">
         <button id="send" type="button">Send</button>
       </div>
     </div>
@@ -802,6 +802,20 @@ function rollDice(expr){
   });
   return{total,breakdown:parts.join('')};
 }
+function resolveBarRefs(expr){
+  let error=null;
+  const resolved=expr.replace(/\(([^():]+):([^()]+)\)/g,(full,tname,bname)=>{
+    if(error)return full;
+    tname=tname.trim();bname=bname.trim();
+    const t=tokens.find(x=>x.el.dataset.name.toLowerCase()===tname.toLowerCase());
+    if(!t){error=`No token named "${tname}".`;return full}
+    const bar=t.bars.find(b=>b.label.toLowerCase()===bname.toLowerCase());
+    if(!bar){error=`${tname} has no bar called "${bname}".`;return full}
+    const v=Math.round(bar.value);
+    return v<0?`0-${Math.abs(v)}`:String(v);
+  });
+  return{resolved,error};
+}
 function send(){
   const raw=$('input').value.trim();if(!raw)return;
   let diceExpr=null;
@@ -810,9 +824,13 @@ function send(){
   if(slash)diceExpr=slash[1].trim();
   else if(brackets)diceExpr=brackets[1].trim();
   if(diceExpr){
-    const r=rollDice(diceExpr);
-    if(r)log('You rolled '+diceExpr,`${r.total} (${r.breakdown})`,true);
-    else log('System',`Couldn't parse "${diceExpr}" as a roll. Try something like 2d6+1d4+3.`,false);
+    const{resolved,error}=resolveBarRefs(diceExpr);
+    if(error){log('System',error,false);}
+    else{
+      const r=rollDice(resolved);
+      if(r)log('You rolled '+diceExpr,`${r.total} (${r.breakdown})`,true);
+      else log('System',`Couldn't parse "${diceExpr}" as a roll. Try something like 2d6+1d4+3, or (Knight:HP)+1d4.`,false);
+    }
   }else{
     log('You',raw,false);
   }
@@ -820,7 +838,7 @@ function send(){
 }
 $('send').onclick=send;
 $('input').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
-log('System','Welcome to the table. To roll dice, type /r 2d6+1d4+3 or [[2d6+1d4+3]].',false);
+log('System','Welcome to the table. To roll dice, type /r 2d6+1d4+3 or [[2d6+1d4+3]]. Reference a token\'s bar with (TokenName:BarName), e.g. /r (Knight:HP)-1d4.',false);
 </script>
 </body>
 </html>
