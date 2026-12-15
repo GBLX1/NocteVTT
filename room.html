@@ -207,7 +207,7 @@ body.resizing{cursor:col-resize;user-select:none}
     <div class="panel" id="panel-chat">
       <div id="log"></div>
       <div class="composer">
-        <input id="input" placeholder="Say something, or type 2d6+3" autocomplete="off">
+        <input id="input" placeholder="Say something, or /r 2d6+1d4+3" autocomplete="off">
         <button id="send" type="button">Send</button>
       </div>
     </div>
@@ -779,22 +779,48 @@ function log(who,text,isRoll){
   $('log').append(row);$('log').scrollTop=$('log').scrollHeight;
 }
 function rollDice(expr){
-  const m=expr.trim().match(/^(\d*)d(\d+)\s*([+-]\s*\d+)?$/i);
-  if(!m)return null;
-  const n=parseInt(m[1]||'1',10),sides=parseInt(m[2],10),mod=m[3]?parseInt(m[3].replace(/\s/g,''),10):0;
-  const rolls=Array.from({length:n},()=>1+Math.floor(Math.random()*sides));
-  const total=rolls.reduce((a,b)=>a+b,0)+mod;
-  return `${total} (${rolls.join(', ')}${mod?(mod>0?' + '+mod:' - '+Math.abs(mod)):''})`;
+  const cleaned=expr.replace(/\s+/g,'');
+  if(!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/i.test(cleaned))return null;
+  const terms=cleaned.match(/[+-]?(\d*d\d+|\d+)/gi);
+  let total=0;const parts=[];
+  terms.forEach((term,i)=>{
+    const sign=term[0]==='-'?-1:1;
+    const body=term.replace(/^[+-]/,'');
+    const sep=i===0?(sign<0?'-':''):(sign<0?' - ':' + ');
+    const dmatch=body.match(/^(\d*)d(\d+)$/i);
+    if(dmatch){
+      const n=parseInt(dmatch[1]||'1',10),sides=parseInt(dmatch[2],10);
+      const rolls=Array.from({length:n},()=>1+Math.floor(Math.random()*sides));
+      const subtotal=rolls.reduce((a,b)=>a+b,0);
+      total+=sign*subtotal;
+      parts.push(`${sep}${n}d${sides}(${rolls.join(',')})`);
+    }else{
+      const val=parseInt(body,10);
+      total+=sign*val;
+      parts.push(`${sep}${val}`);
+    }
+  });
+  return{total,breakdown:parts.join('')};
 }
 function send(){
-  const v=$('input').value.trim();if(!v)return;
-  const r=rollDice(v);
-  if(r)log('You rolled '+v,r,true);else log('You',v,false);
+  const raw=$('input').value.trim();if(!raw)return;
+  let diceExpr=null;
+  const slash=raw.match(/^\/r\s+(.+)$/i);
+  const brackets=raw.match(/^\[\[(.+)\]\]$/);
+  if(slash)diceExpr=slash[1].trim();
+  else if(brackets)diceExpr=brackets[1].trim();
+  if(diceExpr){
+    const r=rollDice(diceExpr);
+    if(r)log('You rolled '+diceExpr,`${r.total} (${r.breakdown})`,true);
+    else log('System',`Couldn't parse "${diceExpr}" as a roll. Try something like 2d6+1d4+3.`,false);
+  }else{
+    log('You',raw,false);
+  }
   $('input').value='';
 }
 $('send').onclick=send;
 $('input').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
-log('System','Welcome to the table. Type a roll like 2d6+3.',false);
+log('System','Welcome to the table. To roll dice, type /r 2d6+1d4+3 or [[2d6+1d4+3]].',false);
 </script>
 </body>
 </html>
