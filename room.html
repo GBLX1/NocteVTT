@@ -66,6 +66,8 @@ body.layer-tokens-off .token{display:none}
 .tsettings h4{font:600 .85rem var(--serif);margin:0 0 8px}
 .tsettings .close{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:.85rem}
 .tsettings #tsName{font:600 .95rem var(--serif);margin:0 0 10px;padding:6px 8px}
+#tsDelete{width:100%;margin-top:10px;color:#c0392b;border-color:#c0392b}
+.gmlist-del{border:0;background:none;color:var(--muted);cursor:pointer;font-size:.9rem;padding:2px 6px;flex:0 0 auto}
 .tsimg-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .filebtn{font:500 .78rem var(--sans);border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);padding:5px 9px;cursor:pointer}
 .token{background-size:cover;background-position:center}
@@ -110,7 +112,8 @@ body.resizing{cursor:col-resize;user-select:none}
 .addbar{align-self:flex-start;font:500 .78rem var(--sans);border:1px dashed var(--line);border-radius:6px;background:transparent;color:var(--muted);padding:4px 8px;cursor:pointer;margin-top:2px}
 
 #panel-gm,#panel-layers{padding:14px 16px;gap:14px}
-#panel-gm h3,#panel-layers h3{font:600 .9rem var(--sans);margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+#panel-gm h3,#panel-layers h3{font:600 .9rem var(--sans);margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;scroll-margin-top:10px}
+.gm-toc{margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
 .gm-row{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
 .gm-btn{font:500 .85rem var(--sans);padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--text);cursor:pointer}
 .gm-btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -168,8 +171,20 @@ body.resizing{cursor:col-resize;user-select:none}
             <input id="tsImageUrl" placeholder="...or paste an image URL" autocomplete="off">
             <button class="gm-btn" id="tsUseUrl" type="button">Use URL</button>
           </div>
+          <div class="tsimg-row">
+            <span style="flex:0 0 auto;font-size:.8rem;color:var(--muted)">Size</span>
+            <select id="tsSize" aria-label="Token size">
+              <option value="0.5">0.5×</option>
+              <option value="1">1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+              <option value="3">3×</option>
+              <option value="4">4×</option>
+            </select>
+          </div>
           <div class="barsedit" id="tsBars"></div>
           <button class="addbar" id="tsAddBar" type="button">+ Add bar</button>
+          <button class="gm-btn" id="tsDelete" type="button">Delete token</button>
         </div>
       </div>
     </div>
@@ -209,7 +224,16 @@ body.resizing{cursor:col-resize;user-select:none}
     </div>
 
     <div class="panel hidden" id="panel-gm">
-      <h3>Map size</h3>
+      <h3>Tools</h3>
+      <div class="gm-row gm-toc">
+        <button class="gm-btn" data-goto="section-mapsize" type="button">Map size</button>
+        <button class="gm-btn" data-goto="section-addtoken" type="button">Add token</button>
+        <button class="gm-btn" data-goto="section-players" type="button">Players</button>
+        <button class="gm-btn" data-goto="section-jukebox" type="button">Jukebox</button>
+        <button class="gm-btn" data-goto="section-fog" type="button">Fog of war</button>
+        <button class="gm-btn" data-goto="section-tokens" type="button">Tokens & bars</button>
+      </div>
+      <h3 id="section-mapsize">Map size</h3>
       <p class="gm-note">Size of the play area, in grid cells.</p>
       <div class="addtoken">
         <input id="mapCols" type="number" min="4" max="80" value="24" aria-label="Width in cells">
@@ -217,7 +241,7 @@ body.resizing{cursor:col-resize;user-select:none}
         <input id="mapRows" type="number" min="4" max="80" value="16" aria-label="Height in cells">
         <button id="resizeMap" type="button">Resize</button>
       </div>
-      <h3>Add token</h3>
+      <h3 id="section-addtoken">Add token</h3>
       <div class="addtoken">
         <input id="newTokenName" placeholder="Name" autocomplete="off">
         <select id="newTokenColor">
@@ -234,14 +258,14 @@ body.resizing{cursor:col-resize;user-select:none}
         <input id="newTokenImage" type="file" accept="image/*" class="hidden">
         <input id="newTokenImageUrl" placeholder="...or paste an image URL" autocomplete="off">
       </div>
-      <h3>Players</h3>
+      <h3 id="section-players">Players</h3>
       <p class="gm-note">Add your players, then assign each token to one below. Players can only move tokens assigned to them.</p>
       <div class="addtoken">
         <input id="newPlayerName" placeholder="Player name" autocomplete="off">
         <button id="addPlayer" type="button">Add</button>
       </div>
       <ul class="tokenlist" id="playerlist"></ul>
-      <h3>Jukebox</h3>
+      <h3 id="section-jukebox">Jukebox</h3>
       <p class="gm-note">Paste a YouTube link, a Spotify link, or a direct audio file (.mp3, .ogg, etc.).</p>
       <div class="addtoken">
         <input id="jukeboxUrl" placeholder="YouTube, Spotify, or audio file link" autocomplete="off">
@@ -260,14 +284,14 @@ body.resizing{cursor:col-resize;user-select:none}
         <div id="jukeboxYT"></div>
         <div id="jukeboxSpotify"></div>
       </div>
-      <h3>Fog of war</h3>
+      <h3 id="section-fog">Fog of war</h3>
       <p class="gm-note">Toggle "Paint fog" then click or drag over the map to reveal or hide tiles. Players only see revealed tiles; you see hidden tiles dimmed.</p>
       <div class="gm-row">
         <button class="gm-btn" id="paintFog" type="button" aria-pressed="false">Paint fog</button>
         <button class="gm-btn" id="revealAll" type="button">Reveal all</button>
         <button class="gm-btn" id="hideAll" type="button">Hide all</button>
       </div>
-      <h3>Tokens & bars</h3>
+      <h3 id="section-tokens">Tokens &amp; bars</h3>
       <p class="gm-note">Hide a token from players, or give it any number of bars (HP, stamina, etc.) that show above it on the map.</p>
       <ul class="tokenlist" id="gmTokenlist"></ul>
     </div>
@@ -408,6 +432,19 @@ function openSettings(t){
     const v=$('tsImageUrl').value.trim();if(!v)return;
     t.image=v;applyTokenLook(t);renderTokenLists();
   };
+  $('tsSize').value=String(t.size);
+  $('tsSize').onchange=()=>resizeToken(t,parseFloat($('tsSize').value));
+  $('tsDelete').dataset.confirm='';
+  $('tsDelete').textContent='Delete token';
+  $('tsDelete').onclick=()=>{
+    if($('tsDelete').dataset.confirm==='1'){deleteToken(t);return}
+    $('tsDelete').dataset.confirm='1';
+    $('tsDelete').textContent='Click again to confirm';
+    clearTimeout(window.__tsDelTimeout);
+    window.__tsDelTimeout=setTimeout(()=>{
+      if($('tsDelete')){$('tsDelete').dataset.confirm='';$('tsDelete').textContent='Delete token'}
+    },4000);
+  };
 }
 function closeSettings(){
   $('tsettings').classList.remove('open');
@@ -418,6 +455,19 @@ document.addEventListener('pointerdown',e=>{
   if(!e.target.closest('.token')&&!e.target.closest('.tsettings'))closeSettings();
 },true);
 
+function resizeToken(t,size){
+  t.size=Math.max(0.5,Math.min(4,size));
+  t.el.style.width=`calc(var(--cell) * ${t.size})`;
+  t.el.style.height=`calc(var(--cell) * ${t.size})`;
+  const letter=t.el.querySelector('.letter');
+  if(letter)letter.style.fontSize=`calc(var(--cell) * ${t.size} * .42)`;
+}
+function deleteToken(t){
+  closeSettings();
+  t.el.remove();
+  tokens=tokens.filter(x=>x!==t);
+  renderTokenLists();
+}
 function applyTokenLook(t){
   const letter=t.el.querySelector('.letter');
   if(t.image){
@@ -444,8 +494,9 @@ function makeToken(d){
   gear.type='button';gear.className='gear';gear.textContent='⚙';gear.setAttribute('aria-label','Token settings');
   el.append(gear);
   playarea.append(el);
-  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null};
+  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null,size:1};
   applyTokenLook(t);
+  resizeToken(t,d.size||1);
   put(t,d.col,d.row);
   renderBars(t);
   gear.addEventListener('click',e=>{e.stopPropagation();openSettings(t)});
@@ -587,6 +638,7 @@ function renderTokenLists(){
     const hidden=t.el.classList.contains('gm-hidden');
     const dot=`<span class="dot" style="${swatch(t)}"></span>`;
     const eye=`<button class="eye" data-id="${t.id}" aria-pressed="${hidden}">${hidden?'Hidden':'Visible'}</button>`;
+    const del=`<button class="gmlist-del" data-id="${t.id}" aria-label="Delete token">✕</button>`;
     const assignOpts=['<option value="">Unassigned</option>'].concat(players.map(p=>`<option value="${p}"${t.assignedTo===p?' selected':''}>${p}</option>`)).join('');
     const assign=`<select class="assignsel" data-id="${t.id}" aria-label="Assign to player">${assignOpts}</select>`;
     const bars=t.bars.map((b,i)=>`
@@ -597,9 +649,18 @@ function renderTokenLists(){
         <input class="num barmax" data-id="${t.id}" data-i="${i}" type="number" value="${b.max}" aria-label="Max value">
         <button class="x" data-id="${t.id}" data-i="${i}" aria-label="Remove bar">✕</button>
       </div>`).join('');
-    return `<li><div class="trow">${dot}<span class="name">${t.el.dataset.name}</span>${eye}</div>
+    return `<li><div class="trow">${dot}<span class="name">${t.el.dataset.name}</span>${eye}${del}</div>
       <div class="barsedit">${assign}${bars}<button class="addbar" data-id="${t.id}">+ Add bar</button></div></li>`;
   }).join('');
+  $('gmTokenlist').querySelectorAll('.gmlist-del').forEach(b=>b.onclick=()=>{
+    if(b.dataset.confirm==='1'){
+      const t=tokens.find(x=>x.id==b.dataset.id);
+      if(t)deleteToken(t);
+      return;
+    }
+    b.dataset.confirm='1';b.textContent='Confirm?';
+    setTimeout(()=>{b.dataset.confirm='';b.textContent='✕'},4000);
+  });
   $('gmTokenlist').querySelectorAll('.assignsel').forEach(sel=>sel.onchange=()=>{
     const t=tokens.find(x=>x.id==sel.dataset.id);
     t.assignedTo=sel.value||null;
@@ -643,6 +704,9 @@ $('tab-tokens').onclick=()=>showTab('tokens');
 $('tab-layers').onclick=()=>showTab('layers');
 $('tab-gm').onclick=()=>showTab('gm');
 $('toggleSidebar').onclick=()=>$('sidebar').classList.toggle('open');
+document.querySelectorAll('.gm-toc [data-goto]').forEach(b=>b.onclick=()=>{
+  const el=$(b.dataset.goto);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+});
 
 /* Sidebar resize */
 $('resizer').addEventListener('pointerdown',e=>{
