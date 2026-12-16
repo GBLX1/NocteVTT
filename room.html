@@ -144,6 +144,11 @@ body.resizing{cursor:col-resize;user-select:none}
 .galleryitem.selected .gi-rotate-line{display:block}
 .gi-layer{position:absolute;left:-6px;top:-30px;display:none;font:500 .68rem var(--sans);padding:3px 4px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--text);max-width:140px}
 .galleryitem.selected .gi-layer{display:block}
+.condrow{position:absolute;left:0;top:100%;margin-top:3px;display:flex;flex-wrap:wrap;gap:2px;width:100%;justify-content:center;pointer-events:none}
+.condbadge{font-size:calc(var(--cell) * .4);line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+.condgrid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.condbtn{font-size:1.05rem;width:34px;height:34px;border-radius:7px;border:1px solid var(--line);background:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.condbtn[aria-pressed="true"]{border-color:var(--accent);background:rgba(13,127,116,.18)}
 .jukebox-video{margin:10px 0}
 .jukebox-video #jukeboxYT iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px}
 .jukebox-video #jukeboxSpotify iframe{width:100%;border:0;border-radius:8px}
@@ -200,6 +205,8 @@ body.resizing{cursor:col-resize;user-select:none}
               <option value="4">4×</option>
             </select>
           </div>
+          <span style="display:block;font-size:.8rem;color:var(--muted);margin-bottom:6px">Conditions</span>
+          <div class="condgrid" id="tsConditions"></div>
           <div class="barsedit" id="tsBars"></div>
           <button class="addbar" id="tsAddBar" type="button">+ Add bar</button>
           <button class="gm-btn" id="tsDelete" type="button">Delete token</button>
@@ -406,6 +413,38 @@ function refreshTokenFog(){
 function put(t,col,row){const c=cell();col=Math.max(0,col);row=Math.max(0,row);
   t.el.dataset.col=col;t.el.dataset.row=row;t.el.style.left=col*c+'px';t.el.style.top=row*c+'px';refreshTokenFog()}
 
+const CONDITIONS=[
+  {key:'poisoned',icon:'🤢',label:'Poisoned'},
+  {key:'stunned',icon:'😵',label:'Stunned'},
+  {key:'prone',icon:'🔻',label:'Prone'},
+  {key:'blessed',icon:'✨',label:'Blessed'},
+  {key:'burning',icon:'🔥',label:'Burning'},
+  {key:'frozen',icon:'❄️',label:'Frozen'},
+  {key:'restrained',icon:'⛓️',label:'Restrained'},
+  {key:'invisible',icon:'👻',label:'Invisible'},
+  {key:'charmed',icon:'💕',label:'Charmed'},
+  {key:'dead',icon:'💀',label:'Dead'},
+];
+function renderConditionBadges(t){
+  let wrap=t.el.querySelector('.condrow');
+  if(!t.conditions.size){if(wrap)wrap.remove();return}
+  if(!wrap){wrap=document.createElement('div');wrap.className='condrow';t.el.append(wrap)}
+  wrap.innerHTML=[...t.conditions].map(key=>{
+    const c=CONDITIONS.find(x=>x.key===key);
+    return `<span class="condbadge" title="${c?c.label:key}">${c?c.icon:'❓'}</span>`;
+  }).join('');
+}
+function renderTSConditions(t){
+  $('tsConditions').innerHTML=CONDITIONS.map(c=>
+    `<button class="condbtn" data-key="${c.key}" type="button" aria-pressed="${t.conditions.has(c.key)}" title="${c.label}">${c.icon}</button>`
+  ).join('');
+  $('tsConditions').querySelectorAll('.condbtn').forEach(b=>b.onclick=()=>{
+    const key=b.dataset.key;
+    if(t.conditions.has(key))t.conditions.delete(key);else t.conditions.add(key);
+    b.setAttribute('aria-pressed',t.conditions.has(key));
+    renderConditionBadges(t);
+  });
+}
 function renderBars(t){
   let wrap=t.el.querySelector('.barwrap');
   if(!t.bars.length){if(wrap)wrap.remove();return}
@@ -472,6 +511,7 @@ function openSettings(t){
   };
   $('tsSize').value=String(t.size);
   $('tsSize').onchange=()=>resizeToken(t,parseFloat($('tsSize').value));
+  renderTSConditions(t);
   $('tsDelete').dataset.confirm='';
   $('tsDelete').textContent='Delete token';
   $('tsDelete').onclick=()=>{
@@ -532,11 +572,12 @@ function makeToken(d){
   gear.type='button';gear.className='gear';gear.textContent='⚙';gear.setAttribute('aria-label','Token settings');
   el.append(gear);
   playarea.append(el);
-  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null,size:1};
+  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null,size:1,conditions:new Set(d.conditions||[])};
   applyTokenLook(t);
   resizeToken(t,d.size||1);
   put(t,d.col,d.row);
   renderBars(t);
+  renderConditionBadges(t);
   gear.addEventListener('click',e=>{e.stopPropagation();openSettings(t)});
   el.addEventListener('pointerdown',e=>{
     if(e.target===gear)return;
