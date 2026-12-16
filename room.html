@@ -126,6 +126,22 @@ body.resizing{cursor:col-resize;user-select:none}
 .addtoken input{flex:1;min-width:90px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
 .addtoken select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 6px}
 .addtoken button{font:600 .85rem var(--sans);padding:0 14px;border:0;border-radius:7px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.gallerygrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.gallerycard{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.gallerycard img{width:100%;height:70px;object-fit:cover;border-radius:5px;background:var(--panel)}
+.gallerycard .gc-actions{display:flex;gap:4px}
+.gallerycard button{flex:1;font:500 .72rem var(--sans);padding:4px;border:1px solid var(--line);border-radius:5px;background:transparent;color:var(--text);cursor:pointer}
+.galleryLayer{position:absolute;top:0;left:0}
+.galleryitem{position:absolute;touch-action:none;cursor:grab}
+.galleryitem img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;user-select:none}
+.galleryitem.selected{outline:2px dashed var(--accent);outline-offset:4px}
+.gi-handle{position:absolute;width:20px;height:20px;background:var(--panel);border:1px solid var(--line);border-radius:50%;display:none;align-items:center;justify-content:center;font-size:10px;color:var(--muted);cursor:pointer;padding:0}
+.galleryitem.selected .gi-handle{display:flex}
+.gi-resize{right:-10px;bottom:-10px;cursor:nwse-resize}
+.gi-rotate{left:50%;top:-30px;margin-left:-10px;cursor:grab}
+.gi-delete{right:-10px;top:-10px;cursor:pointer;color:#c0392b;border-color:#c0392b}
+.gi-rotate-line{position:absolute;left:50%;top:-20px;width:1px;height:20px;background:var(--line);display:none}
+.galleryitem.selected .gi-rotate-line{display:block}
 .jukebox-video{margin:10px 0}
 .jukebox-video #jukeboxYT iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px}
 .jukebox-video #jukeboxSpotify iframe{width:100%;border:0;border-radius:8px}
@@ -187,6 +203,7 @@ body.resizing{cursor:col-resize;user-select:none}
           <button class="gm-btn" id="tsDelete" type="button">Delete token</button>
         </div>
       </div>
+      <div class="galleryLayer" id="galleryLayer"></div>
     </div>
     <div class="zoom">
       <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
@@ -201,6 +218,7 @@ body.resizing{cursor:col-resize;user-select:none}
       <button role="tab" id="tab-chat" aria-selected="true" type="button">Chat</button>
       <button role="tab" id="tab-tokens" aria-selected="false" type="button">Tokens</button>
       <button role="tab" id="tab-layers" aria-selected="false" type="button">Layers</button>
+      <button role="tab" id="tab-gallery" aria-selected="false" type="button">Gallery</button>
       <button role="tab" id="tab-gm" aria-selected="false" type="button">GM</button>
     </div>
 
@@ -221,6 +239,22 @@ body.resizing{cursor:col-resize;user-select:none}
       <div class="layerrow"><span>Grid</span><button class="switch" data-layer="grid" aria-pressed="true" type="button">On</button></div>
       <div class="layerrow"><span>Tokens</span><button class="switch" data-layer="tokens" aria-pressed="true" type="button">On</button></div>
       <div class="layerrow"><span>Fog of war</span><button class="switch" data-layer="fog" aria-pressed="true" type="button">On</button></div>
+    </div>
+
+    <div class="panel hidden" id="panel-gallery">
+      <h3>Import image</h3>
+      <p class="gm-note">Bring in an image from your computer or a URL, then place copies of it anywhere on the map — off-grid, any size, any angle. This is a temporary library; nothing is saved between sessions.</p>
+      <div class="addtoken">
+        <input id="galleryName" placeholder="Name (optional)" autocomplete="off">
+        <label class="filebtn" for="galleryFile">Upload</label>
+        <input id="galleryFile" type="file" accept="image/*" class="hidden">
+      </div>
+      <div class="addtoken">
+        <input id="galleryUrl" placeholder="...or paste an image URL" autocomplete="off">
+        <button id="galleryAdd" type="button">Add to gallery</button>
+      </div>
+      <h3>Library</h3>
+      <div class="gallerygrid" id="galleryGrid"></div>
     </div>
 
     <div class="panel hidden" id="panel-gm">
@@ -342,10 +376,11 @@ function applyRole(role){
   $('tab-gm').classList.toggle('hidden',role!=='gm');
   $('tab-layers').classList.toggle('hidden',role!=='gm');
   $('tab-tokens').classList.toggle('hidden',role!=='gm');
+  $('tab-gallery').classList.toggle('hidden',role!=='gm');
   $('playerSwitch').classList.toggle('hidden',role!=='player');
   if(role==='player')refreshPlayerSwitch();
   const current=document.querySelector('.tabs button[aria-selected="true"]').id;
-  if(role!=='gm'&&(current==='tab-gm'||current==='tab-layers'||current==='tab-tokens'))showTab('chat');
+  if(role!=='gm'&&(current==='tab-gm'||current==='tab-layers'||current==='tab-tokens'||current==='tab-gallery'))showTab('chat');
 }
 $('roleSwitch').onchange=e=>applyRole(e.target.value);
 $('playerSwitch').onchange=e=>{currentPlayerName=e.target.value};
@@ -356,6 +391,7 @@ function sizeCanvas(){
   canvas.style.width=(FOG_COLS+VOID_COLS)*c+'px';canvas.style.height=(FOG_ROWS+VOID_ROWS)*c+'px';
   playarea.style.left=VOID_COLS*c+'px';playarea.style.top=VOID_ROWS*c+'px';
   playarea.style.width=FOG_COLS*c+'px';playarea.style.height=FOG_ROWS*c+'px';
+  $('galleryLayer').style.width=canvas.style.width;$('galleryLayer').style.height=canvas.style.height;
 }
 
 /* Tokens */
@@ -693,7 +729,7 @@ refreshPlayerSwitch();refreshPlayerList();
 
 /* Sidebar tabs */
 function showTab(name){
-  const ids=['chat','tokens','layers','gm'];
+  const ids=['chat','tokens','layers','gallery','gm'];
   ids.forEach(id=>{
     $('tab-'+id).setAttribute('aria-selected',id===name);
     $('panel-'+id).classList.toggle('hidden',id!==name);
@@ -771,6 +807,129 @@ sizeCanvas();buildFog();
 map.scrollLeft=VOID_COLS*cell();map.scrollTop=VOID_ROWS*cell();
 applyRole('gm');
 refreshTokenFog();
+
+/* Gallery: temporary library of imported images, placed freely anywhere on the map */
+let galleryLibrary=[],galleryItems=[],selectedGalleryItem=null,galNextId=1;
+
+function renderGalleryLibrary(){
+  $('galleryGrid').innerHTML=galleryLibrary.map(g=>`
+    <div class="gallerycard">
+      <img src="${g.src}" alt="${g.name}">
+      <div class="gc-actions">
+        <button class="gc-place" data-id="${g.id}">Place</button>
+        <button class="gc-remove" data-id="${g.id}">Remove</button>
+      </div>
+    </div>`).join('')||'<p class="gm-note">No images yet. Add one above.</p>';
+  $('galleryGrid').querySelectorAll('.gc-place').forEach(b=>b.onclick=()=>placeGalleryItem(galleryLibrary.find(g=>g.id==b.dataset.id)));
+  $('galleryGrid').querySelectorAll('.gc-remove').forEach(b=>b.onclick=()=>{
+    galleryLibrary=galleryLibrary.filter(g=>g.id!=b.dataset.id);renderGalleryLibrary();
+  });
+}
+$('galleryAdd').onclick=()=>{
+  const name=$('galleryName').value.trim()||'Image';
+  const file=$('galleryFile').files[0],urlVal=$('galleryUrl').value.trim();
+  const finish=(src)=>{
+    if(!src)return;
+    galleryLibrary.push({id:galNextId++,name,src});
+    $('galleryName').value='';$('galleryFile').value='';$('galleryUrl').value='';
+    renderGalleryLibrary();
+  };
+  if(file){const r=new FileReader();r.onload=()=>finish(r.result);r.readAsDataURL(file)}
+  else finish(urlVal||null);
+};
+
+function applyGalleryTransform(item){
+  item.el.style.left=(item.x-item.w/2)+'px';
+  item.el.style.top=(item.y-item.h/2)+'px';
+  item.el.style.width=item.w+'px';
+  item.el.style.height=item.h+'px';
+  item.el.style.transform=`rotate(${item.rot}deg)`;
+}
+function selectGalleryItem(item){
+  galleryItems.forEach(x=>x.el.classList.toggle('selected',x===item));
+  selectedGalleryItem=item;
+}
+function deselectGallery(){
+  galleryItems.forEach(x=>x.el.classList.remove('selected'));
+  selectedGalleryItem=null;
+}
+function isGM(){return document.body.classList.contains('role-gm')}
+
+function wireGalleryItem(item){
+  const el=item.el;
+  const rotateBtn=el.querySelector('.gi-rotate'),resizeBtn=el.querySelector('.gi-resize'),delBtn=el.querySelector('.gi-delete');
+  let delConfirm=false;
+
+  el.addEventListener('pointerdown',e=>{
+    if(!isGM()||e.target===rotateBtn||e.target===resizeBtn||e.target===delBtn)return;
+    e.stopPropagation();
+    selectGalleryItem(item);
+    const startX=e.clientX,startY=e.clientY,ox=item.x,oy=item.y;
+    el.setPointerCapture(e.pointerId);
+    const move=ev=>{item.x=ox+(ev.clientX-startX);item.y=oy+(ev.clientY-startY);applyGalleryTransform(item)};
+    const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up)};
+    el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);
+  });
+  resizeBtn.addEventListener('pointerdown',e=>{
+    if(!isGM())return;
+    e.stopPropagation();e.preventDefault();
+    resizeBtn.setPointerCapture(e.pointerId);
+    const startX=e.clientX,startY=e.clientY,ow=item.w,oh=item.h;
+    const move=ev=>{
+      item.w=Math.max(20,ow+(ev.clientX-startX));
+      item.h=Math.max(20,oh+(ev.clientY-startY));
+      applyGalleryTransform(item);
+    };
+    const up=()=>{resizeBtn.removeEventListener('pointermove',move);resizeBtn.removeEventListener('pointerup',up)};
+    resizeBtn.addEventListener('pointermove',move);resizeBtn.addEventListener('pointerup',up);
+  });
+  rotateBtn.addEventListener('pointerdown',e=>{
+    if(!isGM())return;
+    e.stopPropagation();e.preventDefault();
+    rotateBtn.setPointerCapture(e.pointerId);
+    const move=ev=>{
+      const r=el.getBoundingClientRect();
+      const cx=r.left+r.width/2,cy=r.top+r.height/2;
+      const ang=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI;
+      item.rot=Math.round(ang+90);
+      applyGalleryTransform(item);
+    };
+    const up=()=>{rotateBtn.removeEventListener('pointermove',move);rotateBtn.removeEventListener('pointerup',up)};
+    rotateBtn.addEventListener('pointermove',move);rotateBtn.addEventListener('pointerup',up);
+  });
+  delBtn.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(!isGM())return;
+    if(delConfirm){
+      el.remove();galleryItems=galleryItems.filter(x=>x!==item);
+      if(selectedGalleryItem===item)selectedGalleryItem=null;
+      return;
+    }
+    delConfirm=true;delBtn.textContent='?';
+    setTimeout(()=>{delConfirm=false;delBtn.textContent='✕'},4000);
+  });
+}
+function placeGalleryItem(g){
+  if(!g)return;
+  const c=cell(),w=c*3,h=c*3;
+  const el=document.createElement('div');
+  el.className='galleryitem';
+  el.innerHTML=`<img src="${g.src}" alt="${g.name}">
+    <div class="gi-rotate-line"></div>
+    <button class="gi-handle gi-rotate" type="button" aria-label="Rotate"><span style="transform:rotate(-45deg)">↻</span></button>
+    <button class="gi-handle gi-resize" type="button" aria-label="Resize"></button>
+    <button class="gi-handle gi-delete" type="button" aria-label="Delete">✕</button>`;
+  $('galleryLayer').append(el);
+  const cw=parseFloat(canvas.style.width)||0,ch=parseFloat(canvas.style.height)||0;
+  const item={id:galNextId++,src:g.src,el,x:cw/2,y:ch/2,w,h,rot:0};
+  applyGalleryTransform(item);
+  wireGalleryItem(item);
+  galleryItems.push(item);
+  selectGalleryItem(item);
+}
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('.galleryitem'))deselectGallery();
+},true);
 
 /* Dice roller */
 function log(who,text,isRoll){
