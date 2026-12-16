@@ -142,6 +142,8 @@ body.resizing{cursor:col-resize;user-select:none}
 .gi-delete{right:-10px;top:-10px;cursor:pointer;color:#c0392b;border-color:#c0392b}
 .gi-rotate-line{position:absolute;left:50%;top:-20px;width:1px;height:20px;background:var(--line);display:none}
 .galleryitem.selected .gi-rotate-line{display:block}
+.gi-layer{position:absolute;left:-6px;top:-30px;display:none;font:500 .68rem var(--sans);padding:3px 4px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--text);max-width:140px}
+.galleryitem.selected .gi-layer{display:block}
 .jukebox-video{margin:10px 0}
 .jukebox-video #jukeboxYT iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px}
 .jukebox-video #jukeboxSpotify iframe{width:100%;border:0;border-radius:8px}
@@ -846,6 +848,10 @@ function applyGalleryTransform(item){
   item.el.style.height=item.h+'px';
   item.el.style.transform=`rotate(${item.rot}deg)`;
 }
+const GALLERY_Z={fog:-2,map:0,tokens:1,overtokens:2};
+function applyGalleryZ(item){
+  item.el.style.zIndex=GALLERY_Z[item.layer]??0;
+}
 function selectGalleryItem(item){
   galleryItems.forEach(x=>x.el.classList.toggle('selected',x===item));
   selectedGalleryItem=item;
@@ -858,11 +864,15 @@ function isGM(){return document.body.classList.contains('role-gm')}
 
 function wireGalleryItem(item){
   const el=item.el;
-  const rotateBtn=el.querySelector('.gi-rotate'),resizeBtn=el.querySelector('.gi-resize'),delBtn=el.querySelector('.gi-delete');
+  const rotateBtn=el.querySelector('.gi-rotate'),resizeBtn=el.querySelector('.gi-resize'),delBtn=el.querySelector('.gi-delete'),layerSel=el.querySelector('.gi-layer');
   let delConfirm=false;
 
+  layerSel.value=item.layer;
+  layerSel.onchange=()=>{item.layer=layerSel.value;applyGalleryZ(item)};
+  layerSel.addEventListener('pointerdown',e=>e.stopPropagation());
+
   el.addEventListener('pointerdown',e=>{
-    if(!isGM()||e.target===rotateBtn||e.target===resizeBtn||e.target===delBtn)return;
+    if(!isGM()||e.target===rotateBtn||e.target===resizeBtn||e.target===delBtn||e.target===layerSel)return;
     e.stopPropagation();
     selectGalleryItem(item);
     const startX=e.clientX,startY=e.clientY,ox=item.x,oy=item.y;
@@ -917,13 +927,20 @@ function placeGalleryItem(g){
   el.className='galleryitem';
   el.innerHTML=`<img src="${g.src}" alt="${g.name}">
     <div class="gi-rotate-line"></div>
+    <select class="gi-layer" aria-label="Layer">
+      <option value="fog">Fog layer (hidden by fog)</option>
+      <option value="map">Map layer (default)</option>
+      <option value="tokens">Token layer</option>
+      <option value="overtokens">Over tokens</option>
+    </select>
     <button class="gi-handle gi-rotate" type="button" aria-label="Rotate"><span style="transform:rotate(-45deg)">↻</span></button>
     <button class="gi-handle gi-resize" type="button" aria-label="Resize"></button>
     <button class="gi-handle gi-delete" type="button" aria-label="Delete">✕</button>`;
   $('galleryLayer').append(el);
   const cw=parseFloat(canvas.style.width)||0,ch=parseFloat(canvas.style.height)||0;
-  const item={id:galNextId++,src:g.src,el,x:cw/2,y:ch/2,w,h,rot:0};
+  const item={id:galNextId++,src:g.src,el,x:cw/2,y:ch/2,w,h,rot:0,layer:'map'};
   applyGalleryTransform(item);
+  applyGalleryZ(item);
   wireGalleryItem(item);
   galleryItems.push(item);
   selectGalleryItem(item);
