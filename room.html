@@ -78,6 +78,7 @@ body.role-player .tsettings .ts-gmonly{display:none}
 
 .zoom{position:absolute;right:14px;bottom:14px;display:flex;gap:6px;z-index:3}
 .zoom button{width:34px;height:34px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:600 1rem var(--sans);cursor:pointer}
+.selectbox{position:fixed;border:1px dashed var(--accent);background:rgba(13,127,116,.12);pointer-events:none;z-index:999}
 
 .sidebar{position:relative;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .resizer{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:7;background:transparent}
@@ -699,13 +700,46 @@ $('zoomIn').onclick=()=>{zoomPx=clamp(zoomPx*1.2,24,110);rescale()};
 $('zoomOut').onclick=()=>{zoomPx=clamp(zoomPx/1.2,24,110);rescale()};
 $('zoomReset').onclick=()=>{zoomPx=48;rescale()};
 
-/* Pan: drag on empty canvas area moves the scroll position */
+/* Pan (hold Space + drag) vs box-select (plain drag) on empty canvas area */
+let isSpaceDown=false;
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='SELECT'){isSpaceDown=true;e.preventDefault()}});
+document.addEventListener('keyup',e=>{if(e.code==='Space')isSpaceDown=false});
+function rectsIntersect(a,b){
+  return!(b.left>a.right||b.right<a.left||b.top>a.bottom||b.bottom<a.top);
+}
 map.addEventListener('pointerdown',e=>{
-  if(e.target.closest('.token')||painting)return;
-  const startX=e.clientX,startY=e.clientY,sl=map.scrollLeft,st=map.scrollTop;
-  document.body.classList.add('panning');
-  const move=ev=>{map.scrollLeft=sl-(ev.clientX-startX);map.scrollTop=st-(ev.clientY-startY)};
-  const up=()=>{document.body.classList.remove('panning');map.removeEventListener('pointermove',move);map.removeEventListener('pointerup',up)};
+  if(e.target.closest('.token')||e.target.closest('.galleryitem')||e.target.closest('.tsettings')||painting)return;
+  if(isSpaceDown){
+    const startX=e.clientX,startY=e.clientY,sl=map.scrollLeft,st=map.scrollTop;
+    document.body.classList.add('panning');
+    const move=ev=>{map.scrollLeft=sl-(ev.clientX-startX);map.scrollTop=st-(ev.clientY-startY)};
+    const up=()=>{document.body.classList.remove('panning');map.removeEventListener('pointermove',move);map.removeEventListener('pointerup',up)};
+    map.addEventListener('pointermove',move);map.addEventListener('pointerup',up);
+    return;
+  }
+  const startX=e.clientX,startY=e.clientY;
+  const box=document.createElement('div');
+  box.className='selectbox';
+  document.body.append(box);
+  const update=(x2,y2)=>{
+    box.style.left=Math.min(startX,x2)+'px';
+    box.style.top=Math.min(startY,y2)+'px';
+    box.style.width=Math.abs(x2-startX)+'px';
+    box.style.height=Math.abs(y2-startY)+'px';
+  };
+  update(startX,startY);
+  const move=ev=>update(ev.clientX,ev.clientY);
+  const up=()=>{
+    const rect=box.getBoundingClientRect();
+    box.remove();
+    const hitTokens=tokens.filter(t=>rectsIntersect(rect,t.el.getBoundingClientRect()));
+    const hitGallery=isGM()?galleryItems.filter(g=>rectsIntersect(rect,g.el.getBoundingClientRect())):[];
+    tokens.forEach(t=>t.el.classList.toggle('selected',hitTokens.includes(t)));
+    if(isGM())galleryItems.forEach(g=>g.el.classList.toggle('selected',hitGallery.includes(g)));
+    selectedGalleryItem=hitGallery.length===1?hitGallery[0]:null;
+    if(hitTokens.length+hitGallery.length===0){closeSettings();deselectGallery()}
+    map.removeEventListener('pointermove',move);map.removeEventListener('pointerup',up);
+  };
   map.addEventListener('pointermove',move);map.addEventListener('pointerup',up);
 });
 
