@@ -66,6 +66,7 @@ body.layer-tokens-off .token{display:none}
 .tsettings h4{font:600 .85rem var(--serif);margin:0 0 8px}
 .tsettings .close{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:.85rem}
 .tsettings #tsName{font:600 .95rem var(--serif);margin:0 0 10px;padding:6px 8px}
+body.role-player .tsettings .ts-gmonly{display:none}
 #tsDelete{width:100%;margin-top:10px;color:#c0392b;border-color:#c0392b}
 .gmlist-del{border:0;background:none;color:var(--muted);cursor:pointer;font-size:.9rem;padding:2px 6px;flex:0 0 auto}
 .tsimg-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
@@ -133,7 +134,7 @@ body.resizing{cursor:col-resize;user-select:none}
 .gallerycard button{flex:1;font:500 .72rem var(--sans);padding:4px;border:1px solid var(--line);border-radius:5px;background:transparent;color:var(--text);cursor:pointer}
 .galleryLayer{position:absolute;top:0;left:0}
 .galleryitem{position:absolute;touch-action:none;cursor:grab}
-.galleryitem img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;user-select:none}
+.galleryitem img{width:100%;height:100%;object-fit:fill;display:block;pointer-events:none;user-select:none}
 .galleryitem.selected{outline:2px dashed var(--accent);outline-offset:4px}
 .gi-handle{position:absolute;width:20px;height:20px;background:var(--panel);border:1px solid var(--line);border-radius:50%;display:none;align-items:center;justify-content:center;font-size:10px;color:var(--muted);cursor:pointer;padding:0}
 .galleryitem.selected .gi-handle{display:flex}
@@ -185,16 +186,16 @@ body.resizing{cursor:col-resize;user-select:none}
         <div class="tsettings" id="tsettings">
           <button class="close" id="tsClose" type="button" aria-label="Close">✕</button>
           <input id="tsName" aria-label="Token name">
-          <div class="tsimg-row">
+          <div class="tsimg-row ts-gmonly">
             <label class="filebtn" for="tsImage">Upload image</label>
             <input id="tsImage" type="file" accept="image/*" class="hidden">
             <button class="gm-btn" id="tsRemoveImage" type="button">Remove image</button>
           </div>
-          <div class="tsimg-row">
+          <div class="tsimg-row ts-gmonly">
             <input id="tsImageUrl" placeholder="...or paste an image URL" autocomplete="off">
             <button class="gm-btn" id="tsUseUrl" type="button">Use URL</button>
           </div>
-          <div class="tsimg-row">
+          <div class="tsimg-row ts-gmonly">
             <span style="flex:0 0 auto;font-size:.8rem;color:var(--muted)">Size</span>
             <select id="tsSize" aria-label="Token size">
               <option value="0.5">0.5×</option>
@@ -205,11 +206,13 @@ body.resizing{cursor:col-resize;user-select:none}
               <option value="4">4×</option>
             </select>
           </div>
-          <span style="display:block;font-size:.8rem;color:var(--muted);margin-bottom:6px">Conditions</span>
-          <div class="condgrid" id="tsConditions"></div>
+          <div class="ts-gmonly">
+            <span style="display:block;font-size:.8rem;color:var(--muted);margin-bottom:6px">Conditions</span>
+            <div class="condgrid" id="tsConditions"></div>
+          </div>
           <div class="barsedit" id="tsBars"></div>
           <button class="addbar" id="tsAddBar" type="button">+ Add bar</button>
-          <button class="gm-btn" id="tsDelete" type="button">Delete token</button>
+          <button class="gm-btn ts-gmonly" id="tsDelete" type="button">Delete token</button>
         </div>
       </div>
       <div class="galleryLayer" id="galleryLayer"></div>
