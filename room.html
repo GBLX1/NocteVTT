@@ -32,7 +32,7 @@ header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-be
 
 .map{position:relative;overflow:auto;touch-action:none}
 .canvas{position:relative}
-.playarea{position:absolute}
+.playarea{position:absolute;pointer-events:none}
 .gridlayer{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
   background-size:var(--cell) var(--cell)}
@@ -45,7 +45,7 @@ body:not(.fogpaint) .fogcell{pointer-events:none}
 body.role-gm .fogcell:not(.revealed){opacity:.45}
 body.fogpaint .map{cursor:crosshair}
 body.panning .map{cursor:grabbing}
-.token{position:absolute;width:var(--cell);height:var(--cell);border-radius:50%;display:grid;place-items:center;
+.token{position:absolute;width:var(--cell);height:var(--cell);border-radius:50%;display:grid;place-items:center;pointer-events:auto;
   font:600 1.1rem var(--serif);color:#141a2e;cursor:grab;user-select:none;border:3px solid var(--panel);
   box-shadow:0 0 0 1px var(--line);transition:left .12s,top .12s,opacity .15s;z-index:1}
 .token.drag{cursor:grabbing;transition:none;z-index:2;box-shadow:0 0 0 2px var(--accent)}
@@ -61,7 +61,7 @@ body.layer-tokens-off .token{display:none}
 .bartext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 1px var(--sans);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap;overflow:hidden;padding:0 2px}
 .gear{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:10px;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:4;padding:0}
 .token.selected .gear{display:flex}
-.tsettings{position:absolute;z-index:5;width:220px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none}
+.tsettings{position:absolute;z-index:5;width:220px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;pointer-events:auto}
 .tsettings.open{display:block}
 .tsettings h4{font:600 .85rem var(--serif);margin:0 0 8px}
 .tsettings .close{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:.85rem}
