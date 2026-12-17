@@ -33,7 +33,7 @@ header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-be
 .map{position:relative;overflow:auto;touch-action:none}
 .canvas{position:relative}
 .playarea{position:absolute}
-.gridlayer{position:absolute;top:0;left:0;right:0;bottom:0;
+.gridlayer{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
   background-size:var(--cell) var(--cell)}
 body.layer-grid-off .gridlayer{background-image:none}
@@ -41,7 +41,7 @@ body.layer-grid-off .gridlayer{background-image:none}
 body.layer-fog-off .fog{display:none}
 .fogcell{position:absolute;width:var(--cell);height:var(--cell);background:var(--fog);transition:opacity .15s}
 .fogcell.revealed{opacity:0}
-body:not(.fogpaint) .fogcell.revealed{pointer-events:none}
+body:not(.fogpaint) .fogcell{pointer-events:none}
 body.role-gm .fogcell:not(.revealed){opacity:.45}
 body.fogpaint .map{cursor:crosshair}
 body.panning .map{cursor:grabbing}
