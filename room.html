@@ -30,7 +30,7 @@ header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-be
 .role{font:500 .85rem var(--sans);color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 10px}
 .back{font:500 .85rem var(--sans);color:var(--muted);background:none;border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
 
-.map{position:relative;overflow:auto;touch-action:none}
+.map{position:relative;overflow:auto;touch-action:none;user-select:none;-webkit-user-select:none}
 .canvas{position:relative}
 .playarea{position:absolute;pointer-events:none}
 .gridlayer{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;
@@ -64,6 +64,7 @@ body.layer-tokens-off .token{display:none}
 .tsettings{position:absolute;z-index:5;width:220px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;pointer-events:auto}
 .tsettings.open{display:block}
 .tsettings h4{font:600 .85rem var(--serif);margin:0 0 8px}
+.tsettings input,.tsettings select,.tsettings textarea{user-select:text}
 .tsettings .close{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:.85rem}
 .tsettings #tsName{font:600 .95rem var(--serif);margin:0 0 10px;padding:6px 8px}
 body.role-player .tsettings .ts-gmonly{display:none}
