@@ -596,15 +596,20 @@ function makeToken(d){
       if(Math.abs(ev.clientX-startX)>4||Math.abs(ev.clientY-startY)>4)moved=true;
       el.style.left=clamp(ev.clientX-m.left-dx,0,9999)+'px';
       el.style.top=clamp(ev.clientY-m.top-dy,0,9999)+'px'};
-    const up=()=>{el.classList.remove('drag');const c=cell();
-      if(canDrag&&moved){put(t,Math.round(parseFloat(el.style.left)/c),Math.round(parseFloat(el.style.top)/c))}
+    const up=()=>{el.classList.remove('drag');const c=cell(),step=Math.min(1,t.size);
+      if(canDrag&&moved){
+        const col=Math.round(parseFloat(el.style.left)/c/step)*step;
+        const row=Math.round(parseFloat(el.style.top)/c/step)*step;
+        put(t,col,row);
+      }
       else{put(t,+el.dataset.col,+el.dataset.row);tokens.forEach(x=>x.el.classList.toggle('selected',x===t))}
       el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up)};
     el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);
   });
   el.addEventListener('keydown',e=>{
     const dd={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
-    if(dd){e.preventDefault();put(t,+el.dataset.col+dd[0],+el.dataset.row+dd[1])}
+    const step=Math.min(1,t.size);
+    if(dd){e.preventDefault();put(t,+el.dataset.col+dd[0]*step,+el.dataset.row+dd[1]*step)}
   });
   tokens.push(t);
   return t;
