@@ -596,10 +596,11 @@ function makeToken(d){
       if(Math.abs(ev.clientX-startX)>4||Math.abs(ev.clientY-startY)>4)moved=true;
       el.style.left=clamp(ev.clientX-m.left-dx,0,9999)+'px';
       el.style.top=clamp(ev.clientY-m.top-dy,0,9999)+'px'};
-    const up=()=>{el.classList.remove('drag');const c=cell(),step=Math.min(1,t.size);
+    const up=(upEv)=>{el.classList.remove('drag');const c=cell(),step=Math.min(1,t.size);
       if(canDrag&&moved){
-        const col=Math.round(parseFloat(el.style.left)/c/step)*step;
-        const row=Math.round(parseFloat(el.style.top)/c/step)*step;
+        const free=upEv&&(upEv.altKey||upEv.ctrlKey);
+        const col=free?parseFloat(el.style.left)/c:Math.round(parseFloat(el.style.left)/c/step)*step;
+        const row=free?parseFloat(el.style.top)/c:Math.round(parseFloat(el.style.top)/c/step)*step;
         put(t,col,row);
       }
       else{put(t,+el.dataset.col,+el.dataset.row);tokens.forEach(x=>x.el.classList.toggle('selected',x===t))}
