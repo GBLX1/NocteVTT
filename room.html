@@ -702,6 +702,7 @@ function rescale(){
   map.style.setProperty('--cell',zoomPx+'px');
   sizeCanvas();buildFog();
   tokens.forEach(t=>{put(t,+t.el.dataset.col,+t.el.dataset.row);renderBars(t)});
+  galleryItems.forEach(item=>applyGalleryTransform(item));
 }
 $('zoomIn').onclick=()=>{zoomPx=clamp(zoomPx*1.2,24,110);rescale()};
 $('zoomOut').onclick=()=>{zoomPx=clamp(zoomPx/1.2,24,110);rescale()};
@@ -927,10 +928,11 @@ $('galleryAdd').onclick=()=>{
 };
 
 function applyGalleryTransform(item){
-  item.el.style.left=(item.x-item.w/2)+'px';
-  item.el.style.top=(item.y-item.h/2)+'px';
-  item.el.style.width=item.w+'px';
-  item.el.style.height=item.h+'px';
+  const c=cell();
+  item.el.style.left=((item.x-item.w/2)*c)+'px';
+  item.el.style.top=((item.y-item.h/2)*c)+'px';
+  item.el.style.width=(item.w*c)+'px';
+  item.el.style.height=(item.h*c)+'px';
   item.el.style.transform=`rotate(${item.rot}deg)`;
 }
 const GALLERY_Z={fog:-2,map:0,tokens:1,overtokens:2};
@@ -962,7 +964,7 @@ function wireGalleryItem(item){
     selectGalleryItem(item);
     const startX=e.clientX,startY=e.clientY,ox=item.x,oy=item.y;
     el.setPointerCapture(e.pointerId);
-    const move=ev=>{item.x=ox+(ev.clientX-startX);item.y=oy+(ev.clientY-startY);applyGalleryTransform(item)};
+    const move=ev=>{const c=cell();item.x=ox+(ev.clientX-startX)/c;item.y=oy+(ev.clientY-startY)/c;applyGalleryTransform(item)};
     const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up)};
     el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);
   });
@@ -972,8 +974,9 @@ function wireGalleryItem(item){
     resizeBtn.setPointerCapture(e.pointerId);
     const startX=e.clientX,startY=e.clientY,ow=item.w,oh=item.h;
     const move=ev=>{
-      item.w=Math.max(20,ow+(ev.clientX-startX));
-      item.h=Math.max(20,oh+(ev.clientY-startY));
+      const c=cell();
+      item.w=Math.max(.2,ow+(ev.clientX-startX)/c);
+      item.h=Math.max(.2,oh+(ev.clientY-startY)/c);
       applyGalleryTransform(item);
     };
     const up=()=>{resizeBtn.removeEventListener('pointermove',move);resizeBtn.removeEventListener('pointerup',up)};
@@ -1007,7 +1010,7 @@ function wireGalleryItem(item){
 }
 function placeGalleryItem(g){
   if(!g)return;
-  const c=cell(),w=c*3,h=c*3;
+  const c=cell(),w=3,h=3;
   const el=document.createElement('div');
   el.className='galleryitem';
   el.innerHTML=`<img src="${g.src}" alt="${g.name}">
@@ -1022,7 +1025,7 @@ function placeGalleryItem(g){
     <button class="gi-handle gi-resize" type="button" aria-label="Resize"></button>
     <button class="gi-handle gi-delete" type="button" aria-label="Delete">✕</button>`;
   $('galleryLayer').append(el);
-  const cw=parseFloat(canvas.style.width)||0,ch=parseFloat(canvas.style.height)||0;
+  const cw=(parseFloat(canvas.style.width)||0)/c,ch=(parseFloat(canvas.style.height)||0)/c;
   const item={id:galNextId++,src:g.src,el,x:cw/2,y:ch/2,w,h,rot:0,layer:'map'};
   applyGalleryTransform(item);
   applyGalleryZ(item);
