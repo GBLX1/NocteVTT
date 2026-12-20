@@ -61,7 +61,7 @@ body.layer-tokens-off .token{display:none}
 .bartext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 1px var(--sans);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap;overflow:hidden;padding:0 2px}
 .gear{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:10px;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:4;padding:0}
 .token.selected .gear{display:flex}
-.tok-rotate{left:50%;top:-30px;margin-left:-10px;display:none}
+.tok-rotate{right:-30px;top:50%;margin-top:-10px;display:none}
 .token.selected .tok-rotate{display:flex}
 .tsettings{position:absolute;z-index:5;width:220px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;pointer-events:auto}
 .tsettings.open{display:block}
@@ -590,6 +590,13 @@ function makeToken(d){
   renderConditionBadges(t);
   el.style.transform=`rotate(${t.rot}deg)`;
   gear.addEventListener('click',e=>{e.stopPropagation();openSettings(t)});
+const TOKEN_SNAP_ANGLES=[0,11.25,22.5,45,67.5,78.75,90,101.25,123.75,135,146.25,157.5,180,202.5,213.75,225,236.25,258.75,270,281.25,292.5,315,337.5,348.75,360];
+function snapTokenAngle(a){
+  const norm=((a%360)+360)%360;
+  let best=TOKEN_SNAP_ANGLES[0],bestDiff=Infinity;
+  for(const s of TOKEN_SNAP_ANGLES){const diff=Math.abs(norm-s);if(diff<bestDiff){bestDiff=diff;best=s}}
+  return best%360;
+}
   rotateBtn.addEventListener('pointerdown',e=>{
     const canRotate=isGM()||(t.assignedTo&&t.assignedTo===currentPlayerName);
     if(!canRotate)return;
@@ -598,8 +605,9 @@ function makeToken(d){
     const move=ev=>{
       const r=el.getBoundingClientRect();
       const cx=r.left+r.width/2,cy=r.top+r.height/2;
-      const ang=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI;
-      t.rot=Math.round(ang+90);
+      let rot=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI;
+      if(!(ev.altKey||ev.ctrlKey))rot=snapTokenAngle(rot);
+      t.rot=Math.round(rot);
       el.style.transform=`rotate(${t.rot}deg)`;
     };
     const up=()=>{rotateBtn.removeEventListener('pointermove',move);rotateBtn.removeEventListener('pointerup',up)};
