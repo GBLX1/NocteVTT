@@ -61,6 +61,8 @@ body.layer-tokens-off .token{display:none}
 .bartext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 1px var(--sans);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap;overflow:hidden;padding:0 2px}
 .gear{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:10px;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:4;padding:0}
 .token.selected .gear{display:flex}
+.tok-rotate{left:50%;top:-30px;margin-left:-10px;display:none}
+.token.selected .tok-rotate{display:flex}
 .tsettings{position:absolute;z-index:5;width:220px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;pointer-events:auto}
 .tsettings.open{display:block}
 .tsettings h4{font:600 .85rem var(--serif);margin:0 0 8px}
@@ -576,16 +578,35 @@ function makeToken(d){
   const gear=document.createElement('button');
   gear.type='button';gear.className='gear';gear.textContent='⚙';gear.setAttribute('aria-label','Token settings');
   el.append(gear);
+  const rotateBtn=document.createElement('button');
+  rotateBtn.type='button';rotateBtn.className='gi-handle tok-rotate';rotateBtn.innerHTML='<span style="transform:rotate(-45deg)">↻</span>';rotateBtn.setAttribute('aria-label','Rotate token');
+  el.append(rotateBtn);
   playarea.append(el);
-  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null,size:1,conditions:new Set(d.conditions||[])};
+  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null,size:1,rot:d.rot||0,conditions:new Set(d.conditions||[])};
   applyTokenLook(t);
   resizeToken(t,d.size||1);
   put(t,d.col,d.row);
   renderBars(t);
   renderConditionBadges(t);
+  el.style.transform=`rotate(${t.rot}deg)`;
   gear.addEventListener('click',e=>{e.stopPropagation();openSettings(t)});
+  rotateBtn.addEventListener('pointerdown',e=>{
+    const canRotate=isGM()||(t.assignedTo&&t.assignedTo===currentPlayerName);
+    if(!canRotate)return;
+    e.stopPropagation();e.preventDefault();
+    rotateBtn.setPointerCapture(e.pointerId);
+    const move=ev=>{
+      const r=el.getBoundingClientRect();
+      const cx=r.left+r.width/2,cy=r.top+r.height/2;
+      const ang=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI;
+      t.rot=Math.round(ang+90);
+      el.style.transform=`rotate(${t.rot}deg)`;
+    };
+    const up=()=>{rotateBtn.removeEventListener('pointermove',move);rotateBtn.removeEventListener('pointerup',up)};
+    rotateBtn.addEventListener('pointermove',move);rotateBtn.addEventListener('pointerup',up);
+  });
   el.addEventListener('pointerdown',e=>{
-    if(e.target===gear)return;
+    if(e.target===gear||e.target===rotateBtn)return;
     e.stopPropagation();
     const canDrag=document.body.classList.contains('role-gm')||(t.assignedTo&&t.assignedTo===currentPlayerName);
     const startX=e.clientX,startY=e.clientY;
