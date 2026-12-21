@@ -45,9 +45,10 @@ body:not(.fogpaint) .fogcell{pointer-events:none}
 body.role-gm .fogcell:not(.revealed){opacity:.45}
 body.fogpaint .map{cursor:crosshair}
 body.panning .map{cursor:grabbing}
-.token{position:absolute;width:var(--cell);height:var(--cell);border-radius:50%;display:grid;place-items:center;pointer-events:auto;
-  font:600 1.1rem var(--serif);color:#141a2e;cursor:grab;user-select:none;border:3px solid var(--panel);
+.token{position:absolute;width:var(--cell);height:var(--cell);border-radius:50%;cursor:grab;user-select:none;border:3px solid var(--panel);
   box-shadow:0 0 0 1px var(--line);transition:left .12s,top .12s,opacity .15s;z-index:1}
+.tok-visual{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;
+  font:600 1.1rem var(--serif);color:#141a2e;background-size:cover;background-position:center;pointer-events:none;overflow:hidden}
 .token.drag{cursor:grabbing;transition:none;z-index:2;box-shadow:0 0 0 2px var(--accent)}
 .token:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .token.gm-hidden{border-style:dashed}
@@ -61,8 +62,11 @@ body.layer-tokens-off .token{display:none}
 .bartext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 1px var(--sans);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap;overflow:hidden;padding:0 2px}
 .gear{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:10px;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:4;padding:0}
 .token.selected .gear{display:flex}
-.tok-rotate{right:-30px;top:50%;margin-top:-10px;display:none}
-.token.selected .tok-rotate{display:flex}
+.tok-rotate{left:50%;top:-20px;margin-left:-10px;display:none;z-index:3}
+.tok-flip{top:-20px;display:none;z-index:3;font-size:11px}
+.tok-flip-h{left:50%;margin-left:-34px}
+.tok-flip-v{left:50%;margin-left:14px}
+.token.selected .tok-rotate,.token.selected .tok-flip{display:flex}
 .tsettings{position:absolute;z-index:5;width:220px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;pointer-events:auto}
 .tsettings.open{display:block}
 .tsettings h4{font:600 .85rem var(--serif);margin:0 0 8px}
@@ -74,7 +78,6 @@ body.role-player .tsettings .ts-gmonly{display:none}
 .gmlist-del{border:0;background:none;color:var(--muted);cursor:pointer;font-size:.9rem;padding:2px 6px;flex:0 0 auto}
 .tsimg-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .filebtn{font:500 .78rem var(--sans);border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);padding:5px 9px;cursor:pointer}
-.token{background-size:cover;background-position:center}
 .token .letter{pointer-events:none}
 .barfill{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
 .bar0{background:#4caf72}.bar1{background:#e2574c}.bar2{background:#4c8ee2}.bar3{background:#e2b44c}.bar4{background:#b084e8}
@@ -554,16 +557,20 @@ function deleteToken(t){
   renderTokenLists();
 }
 function applyTokenLook(t){
+  const visual=t.el.querySelector('.tok-visual');
   const letter=t.el.querySelector('.letter');
   if(t.image){
-    t.el.style.background='';
-    t.el.style.backgroundImage=`url(${t.image})`;
+    visual.style.background='';
+    visual.style.backgroundImage=`url(${t.image})`;
     letter.textContent='';
   }else{
-    t.el.style.backgroundImage='';
-    t.el.style.background=t.color;
+    visual.style.backgroundImage='';
+    visual.style.background=t.color;
     letter.textContent=(t.el.dataset.name.trim()[0]||'?').toUpperCase();
   }
+}
+function applyTokenTransform(t){
+  t.el.querySelector('.tok-visual').style.transform=`rotate(${t.rot}deg) scaleX(${t.flipH?-1:1}) scaleY(${t.flipV?-1:1})`;
 }
 
 function makeToken(d){
@@ -572,24 +579,43 @@ function makeToken(d){
   el.tabIndex=0;el.setAttribute('role','button');
   el.dataset.name=d.name;
   el.setAttribute('aria-label',d.name+(d.hidden?' token, hidden from players.':' token.')+' Drag or use arrow keys to move.');
+  const visual=document.createElement('div');
+  visual.className='tok-visual';
   const letter=document.createElement('span');
   letter.className='letter';
-  el.append(letter);
+  visual.append(letter);
+  el.append(visual);
   const gear=document.createElement('button');
   gear.type='button';gear.className='gear';gear.textContent='⚙';gear.setAttribute('aria-label','Token settings');
   el.append(gear);
   const rotateBtn=document.createElement('button');
   rotateBtn.type='button';rotateBtn.className='gi-handle tok-rotate';rotateBtn.innerHTML='<span style="transform:rotate(-45deg)">↻</span>';rotateBtn.setAttribute('aria-label','Rotate token');
   el.append(rotateBtn);
+  const flipHBtn=document.createElement('button');
+  flipHBtn.type='button';flipHBtn.className='gi-handle tok-flip tok-flip-h';flipHBtn.innerHTML='↔';flipHBtn.setAttribute('aria-label','Flip token horizontally');
+  el.append(flipHBtn);
+  const flipVBtn=document.createElement('button');
+  flipVBtn.type='button';flipVBtn.className='gi-handle tok-flip tok-flip-v';flipVBtn.innerHTML='↕';flipVBtn.setAttribute('aria-label','Flip token vertically');
+  el.append(flipVBtn);
   playarea.append(el);
-  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null,size:1,rot:d.rot||0,conditions:new Set(d.conditions||[])};
+  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null,size:1,rot:d.rot||0,flipH:!!d.flipH,flipV:!!d.flipV,conditions:new Set(d.conditions||[])};
   applyTokenLook(t);
   resizeToken(t,d.size||1);
   put(t,d.col,d.row);
   renderBars(t);
   renderConditionBadges(t);
-  el.style.transform=`rotate(${t.rot}deg)`;
+  applyTokenTransform(t);
   gear.addEventListener('click',e=>{e.stopPropagation();openSettings(t)});
+  flipHBtn.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(!(isGM()||(t.assignedTo&&t.assignedTo===currentPlayerName)))return;
+    t.flipH=!t.flipH;applyTokenTransform(t);
+  });
+  flipVBtn.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(!(isGM()||(t.assignedTo&&t.assignedTo===currentPlayerName)))return;
+    t.flipV=!t.flipV;applyTokenTransform(t);
+  });
 const TOKEN_SNAP_ANGLES=[0,11.25,22.5,45,67.5,78.75,90,101.25,123.75,135,146.25,157.5,180,202.5,213.75,225,236.25,258.75,270,281.25,292.5,315,337.5,348.75,360];
 function snapTokenAngle(a){
   const norm=((a%360)+360)%360;
@@ -605,16 +631,16 @@ function snapTokenAngle(a){
     const move=ev=>{
       const r=el.getBoundingClientRect();
       const cx=r.left+r.width/2,cy=r.top+r.height/2;
-      let rot=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI;
+      let rot=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90;
       if(!(ev.altKey||ev.ctrlKey))rot=snapTokenAngle(rot);
       t.rot=Math.round(rot);
-      el.style.transform=`rotate(${t.rot}deg)`;
+      applyTokenTransform(t);
     };
     const up=()=>{rotateBtn.removeEventListener('pointermove',move);rotateBtn.removeEventListener('pointerup',up)};
     rotateBtn.addEventListener('pointermove',move);rotateBtn.addEventListener('pointerup',up);
   });
   el.addEventListener('pointerdown',e=>{
-    if(e.target===gear||e.target===rotateBtn)return;
+    if(e.target===gear||e.target===rotateBtn||e.target===flipHBtn||e.target===flipVBtn)return;
     e.stopPropagation();
     const canDrag=document.body.classList.contains('role-gm')||(t.assignedTo&&t.assignedTo===currentPlayerName);
     const startX=e.clientX,startY=e.clientY;
