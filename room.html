@@ -263,6 +263,10 @@ body.resizing{cursor:col-resize;user-select:none}
     <div class="panel hidden" id="panel-gallery">
       <h3>Import image</h3>
       <p class="gm-note">Bring in an image from your computer or a URL, then place copies of it anywhere on the map — off-grid, any size, any angle. This is a temporary library; nothing is saved between sessions.</p>
+      <div class="gm-row">
+        <button class="gm-btn" id="lockMapLayer" type="button" aria-pressed="false">🔓 Map Layer unlocked</button>
+      </div>
+      <p class="gm-note">Lock the Map Layer (under fog) so you don't accidentally drag, resize, or rotate your background map while working with other images.</p>
       <div class="addtoken">
         <input id="galleryName" placeholder="Name (optional)" autocomplete="off">
         <label class="filebtn" for="galleryFile">Upload</label>
@@ -954,6 +958,12 @@ refreshTokenFog();
 
 /* Gallery: temporary library of imported images, placed freely anywhere on the map */
 let galleryLibrary=[],galleryItems=[],selectedGalleryItem=null,galNextId=1;
+let mapLayerLocked=false;
+$('lockMapLayer').onclick=()=>{
+  mapLayerLocked=!mapLayerLocked;
+  $('lockMapLayer').setAttribute('aria-pressed',mapLayerLocked);
+  $('lockMapLayer').textContent=(mapLayerLocked?'🔒 Map Layer locked':'🔓 Map Layer unlocked');
+};
 
 function renderGalleryLibrary(){
   $('galleryGrid').innerHTML=galleryLibrary.map(g=>`
@@ -990,7 +1000,7 @@ function applyGalleryTransform(item){
   item.el.style.height=(item.h*c)+'px';
   item.el.style.transform=`rotate(${item.rot}deg)`;
 }
-const GALLERY_Z={fog:-2,map:0,tokens:1,overtokens:2};
+const GALLERY_Z={fog:-2,tokens:1,overtokens:2};
 function applyGalleryZ(item){
   item.el.style.zIndex=GALLERY_Z[item.layer]??0;
 }
@@ -1015,6 +1025,7 @@ function wireGalleryItem(item){
 
   el.addEventListener('pointerdown',e=>{
     if(!isGM()||e.target===rotateBtn||e.target===resizeBtn||e.target===delBtn||e.target===layerSel)return;
+    if(item.layer==='fog'&&mapLayerLocked)return;
     e.stopPropagation();
     selectGalleryItem(item);
     const startX=e.clientX,startY=e.clientY,ox=item.x,oy=item.y;
@@ -1025,6 +1036,7 @@ function wireGalleryItem(item){
   });
   resizeBtn.addEventListener('pointerdown',e=>{
     if(!isGM())return;
+    if(item.layer==='fog'&&mapLayerLocked)return;
     e.stopPropagation();e.preventDefault();
     resizeBtn.setPointerCapture(e.pointerId);
     const startX=e.clientX,startY=e.clientY,ow=item.w,oh=item.h;
@@ -1039,6 +1051,7 @@ function wireGalleryItem(item){
   });
   rotateBtn.addEventListener('pointerdown',e=>{
     if(!isGM())return;
+    if(item.layer==='fog'&&mapLayerLocked)return;
     e.stopPropagation();e.preventDefault();
     rotateBtn.setPointerCapture(e.pointerId);
     const move=ev=>{
@@ -1071,8 +1084,7 @@ function placeGalleryItem(g){
   el.innerHTML=`<img src="${g.src}" alt="${g.name}">
     <div class="gi-rotate-line"></div>
     <select class="gi-layer" aria-label="Layer">
-      <option value="fog">Fog layer (hidden by fog)</option>
-      <option value="map">Map layer (default)</option>
+      <option value="fog">Map Layer (under fog)</option>
       <option value="tokens">Token layer</option>
       <option value="overtokens">Over tokens</option>
     </select>
@@ -1081,7 +1093,7 @@ function placeGalleryItem(g){
     <button class="gi-handle gi-delete" type="button" aria-label="Delete">✕</button>`;
   $('galleryLayer').append(el);
   const cw=(parseFloat(canvas.style.width)||0)/c,ch=(parseFloat(canvas.style.height)||0)/c;
-  const item={id:galNextId++,src:g.src,el,x:cw/2,y:ch/2,w,h,rot:0,layer:'map'};
+  const item={id:galNextId++,src:g.src,el,x:cw/2,y:ch/2,w,h,rot:0,layer:'fog'};
   applyGalleryTransform(item);
   applyGalleryZ(item);
   wireGalleryItem(item);
