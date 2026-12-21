@@ -62,10 +62,10 @@ body.layer-tokens-off .token{display:none}
 .bartext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 1px var(--sans);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap;overflow:hidden;padding:0 2px}
 .gear{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:10px;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:4;padding:0}
 .token.selected .gear{display:flex}
-.tok-rotate{left:50%;top:-20px;margin-left:-10px;display:none;z-index:3}
-.tok-flip{top:-20px;display:none;z-index:3;font-size:11px}
-.tok-flip-h{left:50%;margin-left:-34px}
-.tok-flip-v{left:50%;margin-left:14px}
+.tok-rotate{right:-30px;top:50%;margin-top:-10px;display:none;z-index:3}
+.tok-flip{left:-30px;display:none;z-index:3;font-size:11px}
+.tok-flip-h{top:50%;margin-top:-24px}
+.tok-flip-v{top:50%;margin-top:4px}
 .token.selected .tok-rotate,.token.selected .tok-flip{display:flex}
 .tsettings{position:absolute;z-index:5;width:220px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:none;pointer-events:auto}
 .tsettings.open{display:block}
@@ -635,7 +635,7 @@ function snapTokenAngle(a){
     const move=ev=>{
       const r=el.getBoundingClientRect();
       const cx=r.left+r.width/2,cy=r.top+r.height/2;
-      let rot=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90;
+      let rot=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI;
       if(!(ev.altKey||ev.ctrlKey))rot=snapTokenAngle(rot);
       t.rot=Math.round(rot);
       applyTokenTransform(t);
@@ -800,7 +800,7 @@ map.addEventListener('pointerdown',e=>{
     const rect=box.getBoundingClientRect();
     box.remove();
     const hitTokens=tokens.filter(t=>rectsIntersect(rect,t.el.getBoundingClientRect()));
-    const hitGallery=isGM()?galleryItems.filter(g=>rectsIntersect(rect,g.el.getBoundingClientRect())):[];
+    const hitGallery=isGM()?galleryItems.filter(g=>rectsIntersect(rect,g.el.getBoundingClientRect())&&!(g.layer==='fog'&&mapLayerLocked)):[];
     tokens.forEach(t=>t.el.classList.toggle('selected',hitTokens.includes(t)));
     if(isGM())galleryItems.forEach(g=>g.el.classList.toggle('selected',hitGallery.includes(g)));
     selectedGalleryItem=hitGallery.length===1?hitGallery[0]:null;
