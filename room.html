@@ -45,7 +45,7 @@ body:not(.fogpaint) .fogcell{pointer-events:none}
 body.role-gm .fogcell:not(.revealed){opacity:.45}
 body.fogpaint .map{cursor:crosshair}
 body.panning .map{cursor:grabbing}
-.token{position:absolute;width:var(--cell);height:var(--cell);border-radius:50%;cursor:grab;user-select:none;border:3px solid var(--panel);
+.token{position:absolute;width:var(--cell);height:var(--cell);border-radius:50%;cursor:grab;user-select:none;border:3px solid var(--panel);pointer-events:auto;
   box-shadow:0 0 0 1px var(--line);transition:left .12s,top .12s,opacity .15s;z-index:1}
 .tok-visual{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;
   font:600 1.1rem var(--serif);color:#141a2e;background-size:cover;background-position:center;pointer-events:none;overflow:hidden}
