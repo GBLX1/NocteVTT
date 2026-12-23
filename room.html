@@ -152,6 +152,8 @@ body.resizing{cursor:col-resize;user-select:none}
 .galleryitem.selected .gi-rotate-line{display:block}
 .gi-layer{position:absolute;left:-6px;top:-30px;display:none;font:500 .68rem var(--sans);padding:3px 4px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--text);max-width:140px}
 .galleryitem.selected .gi-layer{display:block}
+.gi-opacity{position:absolute;left:-6px;bottom:-26px;width:150px;display:none;z-index:6}
+.galleryitem.selected .gi-opacity{display:block}
 .condrow{position:absolute;left:0;top:100%;margin-top:3px;display:flex;flex-wrap:wrap;gap:2px;width:100%;justify-content:center;pointer-events:none}
 .condbadge{font-size:calc(var(--cell) * .4);line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
 .condgrid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
@@ -1016,6 +1018,9 @@ function applyGalleryTransform(item){
   item.el.style.height=(item.h*c)+'px';
   item.el.style.transform=`rotate(${item.rot}deg)`;
 }
+function applyGalleryOpacity(item){
+  item.el.style.opacity=1-(item.opacity/100);
+}
 const GALLERY_Z={fog:-2,tokens:1,overtokens:2};
 function applyGalleryZ(item){
   item.el.style.zIndex=GALLERY_Z[item.layer]??0;
@@ -1032,15 +1037,18 @@ function isGM(){return document.body.classList.contains('role-gm')}
 
 function wireGalleryItem(item){
   const el=item.el;
-  const rotateBtn=el.querySelector('.gi-rotate'),resizeBtn=el.querySelector('.gi-resize'),delBtn=el.querySelector('.gi-delete'),layerSel=el.querySelector('.gi-layer');
+  const rotateBtn=el.querySelector('.gi-rotate'),resizeBtn=el.querySelector('.gi-resize'),delBtn=el.querySelector('.gi-delete'),layerSel=el.querySelector('.gi-layer'),opacitySel=el.querySelector('.gi-opacity');
   let delConfirm=false;
 
   layerSel.value=item.layer;
   layerSel.onchange=()=>{item.layer=layerSel.value;applyGalleryZ(item)};
   layerSel.addEventListener('pointerdown',e=>e.stopPropagation());
+  opacitySel.value=String(item.opacity);
+  opacitySel.oninput=()=>{item.opacity=parseInt(opacitySel.value,10);applyGalleryOpacity(item)};
+  opacitySel.addEventListener('pointerdown',e=>e.stopPropagation());
 
   el.addEventListener('pointerdown',e=>{
-    if(!isGM()||e.target===rotateBtn||e.target===resizeBtn||e.target===delBtn||e.target===layerSel)return;
+    if(!isGM()||e.target===rotateBtn||e.target===resizeBtn||e.target===delBtn||e.target===layerSel||e.target===opacitySel)return;
     if(item.layer==='fog'&&mapLayerLocked)return;
     e.stopPropagation();
     selectGalleryItem(item);
@@ -1104,14 +1112,16 @@ function placeGalleryItem(g){
       <option value="tokens">Token layer</option>
       <option value="overtokens">Over tokens</option>
     </select>
+    <input type="range" class="gi-opacity" min="0" max="100" value="0" step="1" aria-label="Image transparency">
     <button class="gi-handle gi-rotate" type="button" aria-label="Rotate"><span style="transform:rotate(-45deg)">↻</span></button>
     <button class="gi-handle gi-resize" type="button" aria-label="Resize"></button>
     <button class="gi-handle gi-delete" type="button" aria-label="Delete">✕</button>`;
   $('galleryLayer').append(el);
   const cw=(parseFloat(canvas.style.width)||0)/c,ch=(parseFloat(canvas.style.height)||0)/c;
-  const item={id:galNextId++,src:g.src,el,x:cw/2,y:ch/2,w,h,rot:0,layer:'fog'};
+  const item={id:galNextId++,src:g.src,el,x:cw/2,y:ch/2,w,h,rot:0,layer:'fog',opacity:0};
   applyGalleryTransform(item);
   applyGalleryZ(item);
+  applyGalleryOpacity(item);
   wireGalleryItem(item);
   galleryItems.push(item);
   selectGalleryItem(item);
