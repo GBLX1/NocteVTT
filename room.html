@@ -213,6 +213,11 @@ body.resizing{cursor:col-resize;user-select:none}
               <option value="4">4×</option>
             </select>
           </div>
+          <div class="tsimg-row ts-gmonly">
+            <span style="flex:0 0 auto;font-size:.8rem;color:var(--muted)">Transparency</span>
+            <input id="tsOpacity" type="range" min="0" max="100" value="0" step="1" aria-label="Token transparency" style="flex:1">
+            <span id="tsOpacityVal" style="flex:0 0 auto;font-size:.8rem;color:var(--muted);width:34px;text-align:right">0%</span>
+          </div>
           <div>
             <span style="display:block;font-size:.8rem;color:var(--muted);margin-bottom:6px">Conditions</span>
             <div class="condgrid" id="tsConditions"></div>
@@ -525,6 +530,13 @@ function openSettings(t){
   };
   $('tsSize').value=String(t.size);
   $('tsSize').onchange=()=>resizeToken(t,parseFloat($('tsSize').value));
+  $('tsOpacity').value=String(t.opacity);
+  $('tsOpacityVal').textContent=t.opacity+'%';
+  $('tsOpacity').oninput=()=>{
+    t.opacity=parseInt($('tsOpacity').value,10);
+    $('tsOpacityVal').textContent=t.opacity+'%';
+    applyTokenOpacity(t);
+  };
   renderTSConditions(t);
   $('tsDelete').dataset.confirm='';
   $('tsDelete').textContent='Delete token';
@@ -576,6 +588,9 @@ function applyTokenLook(t){
 function applyTokenTransform(t){
   t.el.querySelector('.tok-visual').style.transform=`rotate(${t.rot}deg) scaleX(${t.flipH?-1:1}) scaleY(${t.flipV?-1:1})`;
 }
+function applyTokenOpacity(t){
+  t.el.style.opacity=1-(t.opacity/100);
+}
 
 function makeToken(d){
   const el=document.createElement('div');
@@ -602,13 +617,14 @@ function makeToken(d){
   flipVBtn.type='button';flipVBtn.className='gi-handle tok-flip tok-flip-v';flipVBtn.innerHTML='↕';flipVBtn.setAttribute('aria-label','Flip token vertically');
   el.append(flipVBtn);
   playarea.append(el);
-  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null,size:1,rot:d.rot||0,flipH:!!d.flipH,flipV:!!d.flipV,conditions:new Set(d.conditions||[])};
+  const t={id:d.id,el,bars:d.bars||[],color:d.color||'#8893b8',image:d.image||null,assignedTo:d.assignedTo||null,size:1,rot:d.rot||0,flipH:!!d.flipH,flipV:!!d.flipV,opacity:d.opacity||0,conditions:new Set(d.conditions||[])};
   applyTokenLook(t);
   resizeToken(t,d.size||1);
   put(t,d.col,d.row);
   renderBars(t);
   renderConditionBadges(t);
   applyTokenTransform(t);
+  applyTokenOpacity(t);
   gear.addEventListener('click',e=>{e.stopPropagation();openSettings(t)});
   flipHBtn.addEventListener('click',e=>{
     e.stopPropagation();
