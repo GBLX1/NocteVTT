@@ -1234,7 +1234,7 @@ function resolveBarRefs(expr){
 function send(){
   const raw=$('input').value.trim();if(!raw)return;
   let diceExpr=null;
-  const slash=raw.match(/^\/r\s+(.+)$/i);
+  const slash=raw.match(/^\/(?:r|roll)\s+(.+)$/i);
   const brackets=raw.match(/^\[\[(.+)\]\]$/);
   if(slash)diceExpr=slash[1].trim();
   else if(brackets)diceExpr=brackets[1].trim();
