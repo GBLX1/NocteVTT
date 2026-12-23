@@ -1193,29 +1193,116 @@ function log(who,text,isRoll){
   row.innerHTML=`<span class="who">${who}:</span> <span class="${isRoll?'roll':''}">${text}</span>`;
   $('log').append(row);$('log').scrollTop=$('log').scrollHeight;
 }
-function rollDice(expr){
-  const cleaned=expr.replace(/\s+/g,'');
-  if(!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/i.test(cleaned))return null;
-  const terms=cleaned.match(/[+-]?(\d*d\d+|\d+)/gi);
-  let total=0;const parts=[];
-  terms.forEach((term,i)=>{
-    const sign=term[0]==='-'?-1:1;
-    const body=term.replace(/^[+-]/,'');
-    const sep=i===0?(sign<0?'-':''):(sign<0?' - ':' + ');
-    const dmatch=body.match(/^(\d*)d(\d+)$/i);
-    if(dmatch){
-      const n=parseInt(dmatch[1]||'1',10),sides=parseInt(dmatch[2],10);
-      const rolls=Array.from({length:n},()=>1+Math.floor(Math.random()*sides));
-      const subtotal=rolls.reduce((a,b)=>a+b,0);
-      total+=sign*subtotal;
-      parts.push(`${sep}${n}d${sides}(${rolls.join(',')})`);
-    }else{
-      const val=parseInt(body,10);
-      total+=sign*val;
-      parts.push(`${sep}${val}`);
+function tokenizeDice(expr){
+  const clean=expr.replace(/\s+/g,'');
+  if(!clean)return null;
+  const re=/(round|\d*d\d+|\d+(?:\.\d+)?|[+\-*/()])/gi;
+  let idx=0,m,tokens=[];
+  while(idx<clean.length){
+    re.lastIndex=idx;
+    m=re.exec(clean);
+    if(!m||m.index!==idx)return null;
+    idx=re.lastIndex;
+    const tok=m[1];
+    if(/^round$/i.test(tok))tokens.push({type:'round'});
+    else if(/^\d*d\d+$/i.test(tok)){
+      const dm=tok.match(/^(\d*)d(\d+)$/i);
+      tokens.push({type:'dice',n:parseInt(dm[1]||'1',10),sides:parseInt(dm[2],10)});
     }
-  });
-  return{total,breakdown:parts.join('')};
+    else if(tok==='(')tokens.push({type:'lparen'});
+    else if(tok===')')tokens.push({type:'rparen'});
+    else if(/^[+\-*/]$/.test(tok))tokens.push({type:'op',value:tok});
+    else tokens.push({type:'num',value:parseFloat(tok)});
+  }
+  return tokens;
+}
+function parseDiceExpr(tokens){
+  let pos=0;
+  const peek=()=>tokens[pos];
+  const next=()=>tokens[pos++];
+  function parseExpr(){
+    let node=parseTerm();
+    while(peek()&&peek().type==='op'&&(peek().value==='+'||peek().value==='-')){
+      const opTok=next();
+      node={type:'binop',op:opTok.value,left:node,right:parseTerm()};
+    }
+    return node;
+  }
+  function parseTerm(){
+    let node=parseFactor();
+    while(peek()&&peek().type==='op'&&(peek().value==='*'||peek().value==='/')){
+      const opTok=next();
+      node={type:'binop',op:opTok.value,left:node,right:parseFactor()};
+    }
+    return node;
+  }
+  function parseFactor(){
+    const tok=peek();
+    if(!tok)throw new Error('Unexpected end of expression');
+    if(tok.type==='op'&&tok.value==='-'){next();return{type:'neg',value:parseFactor()}}
+    if(tok.type==='round'){
+      next();
+      if(!peek()||peek().type!=='lparen')throw new Error('Expected ( after round');
+      next();
+      const inner=parseExpr();
+      if(!peek()||peek().type!=='rparen')throw new Error('Expected )');
+      next();
+      return{type:'round',value:inner};
+    }
+    if(tok.type==='lparen'){
+      next();
+      const inner=parseExpr();
+      if(!peek()||peek().type!=='rparen')throw new Error('Expected )');
+      next();
+      return inner;
+    }
+    if(tok.type==='dice'){next();return{type:'dice',n:tok.n,sides:tok.sides}}
+    if(tok.type==='num'){next();return{type:'num',value:tok.value}}
+    throw new Error('Unexpected token');
+  }
+  const result=parseExpr();
+  if(pos!==tokens.length)throw new Error('Unexpected trailing input');
+  return result;
+}
+function evalDiceNode(node){
+  switch(node.type){
+    case'num':return{value:node.value,text:String(node.value)};
+    case'dice':{
+      const rolls=Array.from({length:node.n},()=>1+Math.floor(Math.random()*node.sides));
+      const sum=rolls.reduce((a,b)=>a+b,0);
+      return{value:sum,text:`${node.n}d${node.sides}(${rolls.join(',')})`};
+    }
+    case'neg':{
+      const v=evalDiceNode(node.value);
+      return{value:-v.value,text:`-${v.text}`};
+    }
+    case'round':{
+      const v=evalDiceNode(node.value);
+      return{value:Math.round(v.value),text:`round(${v.text})`};
+    }
+    case'binop':{
+      const l=evalDiceNode(node.left),r=evalDiceNode(node.right);
+      let value;
+      if(node.op==='+')value=l.value+r.value;
+      else if(node.op==='-')value=l.value-r.value;
+      else if(node.op==='*')value=l.value*r.value;
+      else{if(r.value===0)throw new Error('Division by zero');value=l.value/r.value}
+      return{value,text:`${l.text} ${node.op} ${r.text}`};
+    }
+  }
+}
+function rollDice(expr){
+  try{
+    const tokens=tokenizeDice(expr);
+    if(!tokens||!tokens.length)return null;
+    const ast=parseDiceExpr(tokens);
+    const result=evalDiceNode(ast);
+    let total=result.value;
+    if(Number.isFinite(total))total=Math.round(total*1000)/1000;
+    return{total,breakdown:result.text};
+  }catch(e){
+    return null;
+  }
 }
 function resolveBarRefs(expr){
   let error=null;
