@@ -294,6 +294,7 @@ body.resizing{cursor:col-resize;user-select:none}
         <button class="gm-btn" data-goto="section-addtoken" type="button">Add token</button>
         <button class="gm-btn" data-goto="section-players" type="button">Players</button>
         <button class="gm-btn" data-goto="section-jukebox" type="button">Jukebox</button>
+        <button class="gm-btn" data-goto="section-playlist" type="button">Playlist</button>
         <button class="gm-btn" data-goto="section-fog" type="button">Fog of war</button>
         <button class="gm-btn" data-goto="section-tokens" type="button">Tokens & bars</button>
       </div>
@@ -348,6 +349,20 @@ body.resizing{cursor:col-resize;user-select:none}
         <div id="jukeboxYT"></div>
         <div id="jukeboxSpotify"></div>
       </div>
+      <h3 id="section-playlist">Playlist</h3>
+      <p class="gm-note">Save tracks here (uploaded files or YouTube/Spotify/audio links) so you can switch between them instantly during play.</p>
+      <div class="addtoken">
+        <input id="playlistName" placeholder="Track name" autocomplete="off">
+      </div>
+      <div class="addtoken">
+        <input id="playlistUrl" placeholder="...or a YouTube/Spotify/audio link" autocomplete="off">
+        <label class="filebtn" for="playlistFile">Upload audio</label>
+        <input id="playlistFile" type="file" accept="audio/*" class="hidden">
+      </div>
+      <div class="addtoken">
+        <button id="playlistAdd" type="button">Add to playlist</button>
+      </div>
+      <ul class="tokenlist" id="playlistList"></ul>
       <h3 id="section-fog">Fog of war</h3>
       <p class="gm-note">Toggle "Paint fog" then click or drag over the map to reveal or hide tiles. Players only see revealed tiles; you see hidden tiles dimmed.</p>
       <div class="gm-row">
@@ -772,6 +787,48 @@ $('jukeboxReload').onclick=()=>{
   else if(jukeboxMode==='spotify'&&lastSpotify)loadSpotify(lastSpotify);
   else if(jukeboxAudio.src)jukeboxAudio.load();
 };
+
+/* Playlist: saved tracks you can switch between */
+let playlist=[],plNextId=1;
+function loadPlaylistTrack(p){
+  const yt=parseYouTubeId(p.source),sp=!yt&&parseSpotify(p.source);
+  if(yt){loadYouTube(yt);$('jukeboxNowPlaying').textContent='Now playing: '+p.name+' (YouTube)'}
+  else if(sp){loadSpotify(sp);$('jukeboxNowPlaying').textContent='Now playing: '+p.name+' (Spotify)'}
+  else{
+    clearJukebox();jukeboxMode='audio';setJukeboxButtons('audio');$('jukeboxVideoWrap').classList.add('hidden');
+    jukeboxAudio.src=p.source;jukeboxAudio.load();jukeboxAudio.play().catch(()=>{});
+    $('jukeboxNowPlaying').textContent='Now playing: '+p.name;
+  }
+}
+function renderPlaylist(){
+  $('playlistList').innerHTML=playlist.map(p=>`
+    <li><div class="trow"><span class="name">${p.name}</span>
+      <button class="eye" data-id="${p.id}" data-action="play">Play</button>
+      <button class="gmlist-del" data-id="${p.id}" aria-label="Remove track">✕</button>
+    </div></li>`).join('')||'<li><div class="trow"><span class="name" style="color:var(--muted)">No saved tracks yet.</span></div></li>';
+  $('playlistList').querySelectorAll('[data-action="play"]').forEach(b=>b.onclick=()=>{
+    const p=playlist.find(x=>x.id==b.dataset.id);
+    if(p)loadPlaylistTrack(p);
+  });
+  $('playlistList').querySelectorAll('.gmlist-del').forEach(b=>b.onclick=()=>{
+    if(b.dataset.confirm==='1'){playlist=playlist.filter(x=>x.id!=b.dataset.id);renderPlaylist();return}
+    b.dataset.confirm='1';b.textContent='Confirm?';
+    setTimeout(()=>{if(b.isConnected){b.dataset.confirm='';b.textContent='✕'}},4000);
+  });
+}
+$('playlistAdd').onclick=()=>{
+  const name=$('playlistName').value.trim()||'Track';
+  const file=$('playlistFile').files[0],urlVal=$('playlistUrl').value.trim();
+  const finish=(source)=>{
+    if(!source)return;
+    playlist.push({id:plNextId++,name,source});
+    $('playlistName').value='';$('playlistUrl').value='';$('playlistFile').value='';
+    renderPlaylist();
+  };
+  if(file){const r=new FileReader();r.onload=()=>finish(r.result);r.readAsDataURL(file)}
+  else finish(urlVal||null);
+};
+renderPlaylist();
 
 /* Zoom: changes --cell, then rebuilds everything that depends on cell size */
 let zoomPx=48;
