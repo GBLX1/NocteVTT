@@ -1,0 +1,23 @@
+{
+  "name": "noctevtt-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "NocteVTT backend: accounts, games, and authoritative real-time rooms",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/index.js",
+    "dev": "node --watch --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "ws": "^8.23.4"
+  }
+}
