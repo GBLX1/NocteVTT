@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import express from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { tx } from './db.js';
 import { DUMMY_HASH, hashPassword, requireAuth, signToken, verifyPassword } from './auth.js';
 import { defaultState } from './state.js';
